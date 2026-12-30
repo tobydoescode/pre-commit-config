@@ -17,6 +17,14 @@
   files: \.hcl$
   pass_filenames: false
 
+- id: actionlint
+  name: actionlint
+  description: Lints staged GitHub Actions workflow files with a locally installed actionlint (no download at hook install time).
+  entry: actionlint
+  language: system
+  stages: [pre-commit]
+  files: ^\.github/workflows/[^/]+\.ya?ml$
+
 - id: gitleaks
   name: gitleaks
   description: Scans staged changes for hardcoded secrets with a locally installed gitleaks (no download at hook install time).
