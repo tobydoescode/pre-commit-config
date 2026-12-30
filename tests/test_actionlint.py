@@ -12,7 +12,7 @@ import subprocess
 
 import pytest
 
-from conftest import manifest_hook
+from conftest import isolated_env, manifest_hook
 
 needs_actionlint = pytest.mark.skipif(
     shutil.which("actionlint") is None, reason="actionlint not installed"
@@ -23,7 +23,9 @@ FILES = re.compile(manifest_hook("actionlint")["files"])
 
 def run_entry(path) -> subprocess.CompletedProcess:
     entry = shlex.split(manifest_hook("actionlint")["entry"])
-    return subprocess.run([*entry, str(path)], capture_output=True, text=True)
+    return subprocess.run(
+        [*entry, str(path)], env=isolated_env(), capture_output=True, text=True
+    )
 
 
 def write_workflow(tmp_path, content):

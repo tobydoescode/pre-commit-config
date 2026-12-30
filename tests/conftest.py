@@ -27,9 +27,25 @@ def manifest_hook(hook_id: str) -> dict:
     return hook
 
 
+def isolated_env() -> dict:
+    """The inherited environment, cut off from the developer's git and pre-commit state.
+
+    Every git and hook subprocess the tests start must use this: no global or system
+    git config, no outer repository, no SKIP and no PRE_COMMIT_* variables.
+    """
+    dropped = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "SKIP"}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in dropped and not k.startswith("PRE_COMMIT_")
+    }
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+    return env
+
+
 def pre_commit_env(**variables: str) -> dict:
-    """The inherited environment with only the given PRE_COMMIT_* variables set."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PRE_COMMIT_")}
+    """An isolated environment with only the given PRE_COMMIT_* variables set."""
+    env = isolated_env()
     env.update({f"PRE_COMMIT_{k.upper()}": v for k, v in variables.items()})
     return env
 
@@ -46,6 +62,7 @@ def run_hook(tmp_path):
         script = HOOKS_DIR / script_name
         return subprocess.run(
             ["bash", str(script), *args],
+            env=isolated_env(),
             capture_output=True,
             text=True,
         )

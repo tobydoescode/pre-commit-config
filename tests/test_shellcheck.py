@@ -11,14 +11,16 @@ import subprocess
 
 import pytest
 
-from conftest import manifest_hook
+from conftest import isolated_env, manifest_hook
 
 pytestmark = pytest.mark.skipif(shutil.which("shellcheck") is None, reason="shellcheck not installed")
 
 
 def run_entry(path) -> subprocess.CompletedProcess:
     entry = shlex.split(manifest_hook("shellcheck")["entry"])
-    return subprocess.run([*entry, str(path)], capture_output=True, text=True)
+    return subprocess.run(
+        [*entry, str(path)], env=isolated_env(), capture_output=True, text=True
+    )
 
 
 def test_manifest_uses_system_binary_on_shell_files_only():

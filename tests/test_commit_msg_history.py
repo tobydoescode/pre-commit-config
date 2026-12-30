@@ -13,7 +13,7 @@ import subprocess
 
 import pytest
 
-from conftest import HOOKS_DIR, pre_commit_env
+from conftest import HOOKS_DIR, isolated_env, pre_commit_env
 
 HOOK = "commit-msg-history.sh"
 BAD = "bad message"
@@ -33,27 +33,29 @@ def git_repo(tmp_path):
     bare = tmp_path / "remote.git"
     work = tmp_path / "work"
 
-    subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)], check=True, capture_output=True)
-    subprocess.run(["git", "clone", str(bare), str(work)], check=True, capture_output=True)
+    subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)], check=True, capture_output=True, env=isolated_env())
+    subprocess.run(["git", "clone", str(bare), str(work)], check=True, capture_output=True, env=isolated_env())
 
     for cmd in [
         ["git", "config", "user.email", "test@test"],
         ["git", "config", "user.name", "Test"],
     ]:
-        subprocess.run(cmd, cwd=work, check=True, capture_output=True)
+        subprocess.run(cmd, cwd=work, check=True, capture_output=True, env=isolated_env())
 
     # seed commit so the branch exists
     (work / "README").write_text("init\n")
-    subprocess.run(["git", "add", "."], cwd=work, check=True, capture_output=True)
+    subprocess.run(["git", "add", "."], cwd=work, check=True, capture_output=True, env=isolated_env())
     subprocess.run(
         ["git", "commit", "-m", "feat: initial commit"],
         cwd=work,
+        env=isolated_env(),
         check=True,
         capture_output=True,
     )
     subprocess.run(
         ["git", "push", "-u", "origin", "main"],
         cwd=work,
+        env=isolated_env(),
         check=True,
         capture_output=True,
     )
@@ -66,10 +68,11 @@ def git_repo(tmp_path):
 
     def _commit(message: str) -> str:
         (work / "f").write_text(message)
-        subprocess.run(["git", "add", "."], cwd=work, check=True, capture_output=True)
+        subprocess.run(["git", "add", "."], cwd=work, check=True, capture_output=True, env=isolated_env())
         subprocess.run(
             ["git", "commit", "--allow-empty-message", "-m", message],
             cwd=work,
+            env=isolated_env(),
             check=True,
             capture_output=True,
         )
@@ -77,6 +80,7 @@ def git_repo(tmp_path):
             subprocess.run(
                 ["git", "rev-parse", "HEAD"],
                 cwd=work,
+                env=isolated_env(),
                 capture_output=True,
                 text=True,
                 check=True,
@@ -106,6 +110,7 @@ def _base(git_repo) -> str:
     return subprocess.run(
         ["git", "rev-parse", "origin/main"],
         cwd=git_repo.work,
+        env=isolated_env(),
         capture_output=True,
         text=True,
         check=True,

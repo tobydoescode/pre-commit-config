@@ -4,7 +4,6 @@ Each test uses a bare remote and a working clone under `tmp_path`. The hooks are
 declared as `repo: local` with this repo's scripts and the manifest's settings.
 """
 
-import os
 import re
 import subprocess
 import sys
@@ -37,9 +36,8 @@ class Repo:
     def __init__(self, tmp_path):
         self.remote = tmp_path / "remote.git"
         self.work = tmp_path / "work"
-        # Keep the user's git config and pre-commit cache out of the test.
+        # pre_commit_env isolates git; a private home keeps the user's pre-commit cache out.
         self.env = pre_commit_env(home=str(tmp_path / "pre-commit-home"))
-        self.env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 
         self._run("git", "init", "--bare", "-b", "main", str(self.remote), cwd=tmp_path)
         self._run("git", "clone", str(self.remote), str(self.work), cwd=tmp_path)

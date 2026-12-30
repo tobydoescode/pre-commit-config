@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-from conftest import manifest_hook
+from conftest import isolated_env, manifest_hook
 
 # Assembled at runtime so neither this file nor its compiled .pyc contains a secret-shaped
 # string for scanners to flag ("a" + "b" would be constant-folded into the bytecode).
@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(shutil.which("gitleaks") is None, reason="gitlea
 def git(repo, *args):
     subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-        cwd=repo, check=True, capture_output=True,
+        cwd=repo, env=isolated_env(), check=True, capture_output=True,
     )
 
 
@@ -35,7 +35,7 @@ def repo(tmp_path):
 
 def run_entry(repo) -> subprocess.CompletedProcess:
     entry = shlex.split(manifest_hook("gitleaks")["entry"])
-    return subprocess.run(entry, cwd=repo, capture_output=True, text=True)
+    return subprocess.run(entry, cwd=repo, env=isolated_env(), capture_output=True, text=True)
 
 
 def test_manifest_uses_system_binary():

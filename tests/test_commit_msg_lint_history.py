@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from conftest import HOOKS_DIR, pre_commit_env
+from conftest import HOOKS_DIR, isolated_env, pre_commit_env
 
 HOOK = "commit-msg-lint-history.sh"
 BAD = "a" * 73
@@ -22,26 +22,28 @@ def git_repo(tmp_path):
     bare = tmp_path / "remote.git"
     work = tmp_path / "work"
 
-    subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)], check=True, capture_output=True)
-    subprocess.run(["git", "clone", str(bare), str(work)], check=True, capture_output=True)
+    subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)], check=True, capture_output=True, env=isolated_env())
+    subprocess.run(["git", "clone", str(bare), str(work)], check=True, capture_output=True, env=isolated_env())
 
     for cmd in [
         ["git", "config", "user.email", "test@test"],
         ["git", "config", "user.name", "Test"],
     ]:
-        subprocess.run(cmd, cwd=work, check=True, capture_output=True)
+        subprocess.run(cmd, cwd=work, check=True, capture_output=True, env=isolated_env())
 
     (work / "README").write_text("init\n")
-    subprocess.run(["git", "add", "."], cwd=work, check=True, capture_output=True)
+    subprocess.run(["git", "add", "."], cwd=work, check=True, capture_output=True, env=isolated_env())
     subprocess.run(
         ["git", "commit", "-m", "feat: initial commit"],
         cwd=work,
+        env=isolated_env(),
         check=True,
         capture_output=True,
     )
     subprocess.run(
         ["git", "push", "-u", "origin", "main"],
         cwd=work,
+        env=isolated_env(),
         check=True,
         capture_output=True,
     )
@@ -54,10 +56,11 @@ def git_repo(tmp_path):
 
     def _commit(message: str) -> str:
         (work / "f").write_text(message)
-        subprocess.run(["git", "add", "."], cwd=work, check=True, capture_output=True)
+        subprocess.run(["git", "add", "."], cwd=work, check=True, capture_output=True, env=isolated_env())
         subprocess.run(
             ["git", "commit", "--allow-empty-message", "-m", message],
             cwd=work,
+            env=isolated_env(),
             check=True,
             capture_output=True,
         )
@@ -65,6 +68,7 @@ def git_repo(tmp_path):
             subprocess.run(
                 ["git", "rev-parse", "HEAD"],
                 cwd=work,
+                env=isolated_env(),
                 capture_output=True,
                 text=True,
                 check=True,
@@ -105,6 +109,7 @@ def test_single_valid_commit(git_repo, message):
     base = subprocess.run(
         ["git", "rev-parse", "origin/main"],
         cwd=git_repo.work,
+        env=isolated_env(),
         capture_output=True,
         text=True,
         check=True,
@@ -117,6 +122,7 @@ def test_multiple_valid_commits(git_repo):
     base = subprocess.run(
         ["git", "rev-parse", "origin/main"],
         cwd=git_repo.work,
+        env=isolated_env(),
         capture_output=True,
         text=True,
         check=True,
@@ -135,6 +141,7 @@ def test_header_too_long(git_repo):
     base = subprocess.run(
         ["git", "rev-parse", "origin/main"],
         cwd=git_repo.work,
+        env=isolated_env(),
         capture_output=True,
         text=True,
         check=True,
@@ -153,6 +160,7 @@ def test_body_line_too_long(git_repo):
     base = subprocess.run(
         ["git", "rev-parse", "origin/main"],
         cwd=git_repo.work,
+        env=isolated_env(),
         capture_output=True,
         text=True,
         check=True,
@@ -171,6 +179,7 @@ def test_header_and_body_both_fail(git_repo):
     base = subprocess.run(
         ["git", "rev-parse", "origin/main"],
         cwd=git_repo.work,
+        env=isolated_env(),
         capture_output=True,
         text=True,
         check=True,
@@ -188,6 +197,7 @@ def test_one_bad_among_good(git_repo):
     base = subprocess.run(
         ["git", "rev-parse", "origin/main"],
         cwd=git_repo.work,
+        env=isolated_env(),
         capture_output=True,
         text=True,
         check=True,
