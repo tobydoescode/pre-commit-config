@@ -1,7 +1,7 @@
 """Tests for hooks/branch-name.sh (the branch-name pre-push hook).
 
 The hook reads git's pre-push stdin format and validates that the
-remote branch name matches the GitLab naming convention:
+remote branch name matches the naming convention:
   ^(feat|fix|build|docs|style|refactor|perf|test|chore|ci|revert)/[A-Za-z0-9._-]+$
 
 No git repo is needed — the hook only inspects stdin, not git history.

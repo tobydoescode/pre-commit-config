@@ -2,16 +2,15 @@
 
 The hook reads git's pre-push stdin format
 (``local_ref local_sha remote_ref remote_sha``) and walks commits in
-the push range, rejecting any whose *full* message fails the
-conventional-commit pattern under ``grep -Eqz`` (i.e. multi-line
-bodies cause failure — matching GitLab's server-side behaviour).
+the push range, rejecting any whose subject line fails the
+conventional-commit pattern. Only the subject is checked; commit
+bodies are allowed.
 
 Each test creates a real git repo with controlled commits so the hook
 can ``git rev-list`` and ``git log`` them.
 """
 
 import subprocess
-import textwrap
 from pathlib import Path
 
 import pytest
@@ -105,6 +104,17 @@ def git_repo(tmp_path):
     return repo
 
 
+def _base(git_repo) -> str:
+    """Return the SHA of origin/main, the remote side of the push range."""
+    return subprocess.run(
+        ["git", "rev-parse", "origin/main"],
+        cwd=git_repo.work,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
 # ── valid pushes ────────────────────────────────────────────────
 
 
@@ -121,25 +131,12 @@ def git_repo(tmp_path):
 )
 def test_single_valid_commit(git_repo, message):
     sha = git_repo.commit(message)
-    base = subprocess.run(
-        ["git", "rev-parse", "origin/main"],
-        cwd=git_repo.work,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    result = git_repo.run_hook(sha, base)
+    result = git_repo.run_hook(sha, _base(git_repo))
     assert result.returncode == 0, result.stderr
 
 
 def test_multiple_valid_commits(git_repo):
-    base = subprocess.run(
-        ["git", "rev-parse", "origin/main"],
-        cwd=git_repo.work,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
+    base = _base(git_repo)
     git_repo.commit("feat: first thing")
     sha = git_repo.commit("fix: second thing")
     result = git_repo.run_hook(sha, base)
@@ -160,46 +157,27 @@ def test_multiple_valid_commits(git_repo):
 )
 def test_single_invalid_commit(git_repo, message):
     sha = git_repo.commit(message)
-    base = subprocess.run(
-        ["git", "rev-parse", "origin/main"],
-        cwd=git_repo.work,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    result = git_repo.run_hook(sha, base)
+    result = git_repo.run_hook(sha, _base(git_repo))
     assert result.returncode != 0
 
 
-def test_multiline_body_fails(git_repo):
-    """A valid subject with a body fails — this is the main case the hook exists for."""
-    msg = textwrap.dedent("""\
-        feat: add widget
+def test_valid_subject_with_body_passes(git_repo):
+    sha = git_repo.commit("feat: add widget\n\nThis commit adds a widget.\nSecond body line.\n")
+    result = git_repo.run_hook(sha, _base(git_repo))
+    assert result.returncode == 0, result.stderr
 
-        This commit adds a widget to the frobulator.
-    """)
-    sha = git_repo.commit(msg)
-    base = subprocess.run(
-        ["git", "rev-parse", "origin/main"],
-        cwd=git_repo.work,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    result = git_repo.run_hook(sha, base)
+
+def test_invalid_subject_with_body_fails(git_repo):
+    sha = git_repo.commit("add widget\n\nfeat: this line is body, not subject\n")
+    result = git_repo.run_hook(sha, _base(git_repo))
     assert result.returncode != 0
-    assert "fail the GitLab commit-message pattern" in result.stderr
+    assert "add widget" in result.stderr
+    assert "Conventional Commits" in result.stderr
 
 
 def test_one_bad_among_good(git_repo):
     """One bad commit in a range of otherwise good ones still fails."""
-    base = subprocess.run(
-        ["git", "rev-parse", "origin/main"],
-        cwd=git_repo.work,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
+    base = _base(git_repo)
     git_repo.commit("feat: good one")
     git_repo.commit("bad message no type")
     sha = git_repo.commit("fix: another good one")

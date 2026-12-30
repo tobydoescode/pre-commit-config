@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # pre-push — reject the push if the remote branch name does not follow
-# the GitLab naming convention, before the push leaves your machine.
+# the naming convention, before the push leaves your machine.
 #
-# GitLab's server-side push rule enforces:
+# Branch names must match:
 #   ^(feat|fix|build|docs|style|refactor|perf|test|chore|ci|revert)/[A-Za-z0-9._-]+$
 #
 # This hook reads the pre-push stdin and checks each target ref.
