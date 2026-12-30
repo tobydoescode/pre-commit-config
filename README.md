@@ -41,7 +41,7 @@ default_install_hook_types:
 
 repos:
   - repo: https://github.com/tobydoescode/pre-commit-config
-    rev: v1.0.0   # pin to a release tag; see Releases below
+    rev: v0.1.0   # pin to a release tag; see Releases below
     hooks:
       - id: terraform-fmt
       - id: terragrunt-fmt
@@ -242,16 +242,21 @@ by the workflow, never by hand. On every push to `main`,
 messages since the last tag and, if any warrant it, tags a new version and creates a
 GitHub Release with generated notes:
 
-- `fix:` or `perf:` → patch (`v1.0.0` → `v1.0.1`), as is reverting an already released
+- `fix:` or `perf:` → patch (`v0.1.0` → `v0.1.1`), as is reverting an already released
   commit with `git revert` (keep its `This reverts commit <hash>.` line)
-- `feat:` → minor (`v1.0.0` → `v1.1.0`)
-- a `!` after the type/scope or a `BREAKING CHANGE:` footer → major (`v1.0.0` → `v2.0.0`)
+- `feat:` → minor (`v0.1.0` → `v0.2.0`)
+- a `!` after the type/scope or a `BREAKING CHANGE:` footer → major (`v0.1.0` → `v1.0.0`)
 - `docs:`, `style:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:` → no release, unless
   marked as breaking
 
 The test job must pass before the release runs. Consumers pin `rev` to a tag and move to a
 new one with `pre-commit autoupdate`. pre-commit caches each `rev`, so a tag must never be
 moved once published.
+
+Versions start at `v0.1.0`. semantic-release would otherwise open at `v1.0.0`, so the
+initial commit carries a hand-made `v0.0.0` tag for it to count from - the one tag not
+created by the workflow. semantic-release has no special rule for `0.x`: the first breaking
+change releases `v1.0.0`.
 
 ## Dependency updates
 
