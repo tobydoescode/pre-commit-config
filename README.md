@@ -59,6 +59,7 @@ repos:
       - id: uv-sync
       - id: uv-audit
       - id: pip-compile
+        args: [requirements.in, -o, requirements.txt]   # required
 ```
 
 Then install the hooks:
@@ -80,7 +81,10 @@ silently never run.
 pre-commit: they learn what is being pushed from its `PRE_COMMIT_*` environment variables
 and read nothing from stdin, so calling the scripts directly from a git `pre-push` hook
 checks nothing. pre-commit reports only the first ref of a multi-ref push, so
-`git push origin a b` checks only one of them.
+`git push origin a b` checks only one of them. pre-commit also runs no hooks for a push that
+carries no new commits (so `git checkout -b bad-name && git push origin bad-name` is not
+checked), and `pre-commit run --hook-stage pre-push` outside a push reports Passed having
+checked nothing.
 
 `commit-msg-history` and `commit-msg-lint-history` skip commits the target remote already
 has (as of your last fetch), so rebasing on or merging from `main` does not re-check what is
@@ -89,6 +93,9 @@ already published there.
 Only select the uv hooks you actually want — `uv-lock`, `uv-export`, and
 `pip-compile` serve different lockfile/requirements workflows and are not usually
 all needed together.
+
+`pip-compile` has no default arguments and `uv pip compile` fails without any, so you must
+supply `args` naming your input and output files, as in the example above.
 
 ### Requirements
 
@@ -254,7 +261,9 @@ weekly too), the Python version files, the tools pinned in `.pre-commit-hooks.ya
 versions CI downloads and the semantic-release packages. Patch updates automerge, except to the
 manifest's pins; minor updates wait 7 days and major updates 30, and neither automerges. Bumps to
 the manifest's pins are committed as `fix(deps)`, so they cut a patch release. They are never
-automerged, because merging one publishes a release to consumers.
+automerged, because merging one publishes a release to consumers. The weekly lock-file refresh
+is not subject to the 7/30-day waits (Renovate cannot enforce a release age on lock-file
+maintenance) and is never automerged.
 
 The config only takes effect once Renovate is enabled for the repository.
 
