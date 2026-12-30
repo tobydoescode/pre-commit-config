@@ -194,6 +194,7 @@ pre-commit-config/
 ├── README.md
 ├── package.json             # lets pre-commit `npm pack` this repo for node hooks
 ├── pyproject.toml           # pytest config + dev dependencies
+├── renovate.json            # dependency update config
 ├── uv.lock                  # locked dev dependencies
 ├── hooks/                   # hook implementations
 │   ├── branch-name.sh
@@ -214,6 +215,7 @@ pre-commit-config/
     ├── test_manifest.py     # checks every hook (e.g. each declares its stages)
     ├── test_markdownlint.py # checks the manifest entry (pinned, markdown-only, node)
     ├── test_pre_push_e2e.py # real `git push` through pre-commit for the pre-push hooks
+    ├── test_renovate.py     # checks renovate.json still finds the version pins
     ├── test_shellcheck.py   # runs the manifest entry; skipped if shellcheck is absent
     └── test_yamllint.py     # checks the manifest entry (pinned, yaml-only, not --strict)
 ```
@@ -236,6 +238,17 @@ GitHub Release with generated notes:
 The test job must pass before the release runs. Consumers pin `rev` to a tag and move to a
 new one with `pre-commit autoupdate`. pre-commit caches each `rev`, so a tag must never be
 moved once published.
+
+## Dependency updates
+
+[`renovate.json`](renovate.json) configures [Renovate](https://docs.renovatebot.com/) to open
+update PRs for the GitHub Actions refs, the Python dev dependencies and `uv.lock` (refreshed
+weekly too), the Python version files, the tools pinned in `.pre-commit-hooks.yaml`, the linter
+versions CI downloads and the semantic-release packages. Patch updates automerge; minor updates
+wait 7 days and major updates 30, and neither automerges. Bumps to the manifest's pins are
+committed as `fix(deps)`, so they cut a patch release.
+
+The config only takes effect once Renovate is enabled for the repository.
 
 ## Development
 
