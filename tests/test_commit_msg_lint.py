@@ -3,9 +3,12 @@
 Checks header-max-length (72) and body-max-line-length (100).
 """
 
+import subprocess
 import textwrap
 
 import pytest
+
+from conftest import HOOKS_DIR, isolated_env
 
 HOOK = "commit-msg-lint.sh"
 
@@ -118,3 +121,33 @@ def test_long_body_line_above_scissors_line_still_fails(run_hook, commit_msg_fil
     result = run_hook(HOOK, commit_msg_file(msg))
     assert result.returncode != 0
     assert result.stderr.count("body-max-line-length") == 1
+
+
+# ── bytes that are not valid UTF-8 ────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "message, error",
+    [
+        pytest.param(
+            b"fix: ok\n\ncaf\xe9\n" + b"b" * 150 + b"\n",
+            "body line 2 is too long",
+            id="byte-above-long-body-line",
+        ),
+        pytest.param(
+            b"fix: caf\xe9 " + b"a" * 147 + b"\n",
+            "header must not be longer",
+            id="byte-in-long-header",
+        ),
+    ],
+)
+def test_invalid_utf8_byte_does_not_hide_long_lines(tmp_path, message, error):
+    path = tmp_path / "COMMIT_EDITMSG"
+    path.write_bytes(message)
+    env = isolated_env() | {"LC_ALL": "en_US.UTF-8", "LANG": "en_US.UTF-8"}
+    result = subprocess.run(
+        ["bash", str(HOOKS_DIR / HOOK), str(path)], env=env, capture_output=True
+    )
+    stderr = result.stderr.decode(errors="replace")
+    assert result.returncode != 0, stderr
+    assert error in stderr

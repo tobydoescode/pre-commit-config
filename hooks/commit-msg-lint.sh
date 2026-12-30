@@ -15,11 +15,13 @@ msg_file="$1"
 
 # Drop git's scissors line and everything below it (the diff `git commit -v`
 # appends), then strip comment lines.
-msg="$(sed '/^# ------------------------ >8 ------------------------$/,$d' "$msg_file" |
-  grep -v '^#' || true)"
+# sed and grep run in the C locale: in a UTF-8 one, a byte that is not valid UTF-8
+# makes them drop content, and `|| true` would hide that.
+msg="$(LC_ALL=C sed '/^# ------------------------ >8 ------------------------$/,$d' "$msg_file" |
+  LC_ALL=C grep -v '^#' || true)"
 
 # Header is the first non-empty line.
-header="$(printf '%s\n' "$msg" | sed '/^[[:space:]]*$/d' | head -n1 || true)"
+header="$(printf '%s\n' "$msg" | LC_ALL=C sed '/^[[:space:]]*$/d' | head -n1 || true)"
 
 fail=0
 
