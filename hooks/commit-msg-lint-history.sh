@@ -11,18 +11,29 @@
 #
 # Runs under pre-commit, which describes the push in environment variables:
 # the commits are PRE_COMMIT_FROM_REF..PRE_COMMIT_TO_REF when both are set,
-# otherwise those on PRE_COMMIT_LOCAL_BRANCH that are on no remote. Nothing is
+# otherwise those on PRE_COMMIT_LOCAL_BRANCH. Either way, commits already on
+# PRE_COMMIT_REMOTE_NAME (as of the last fetch) are skipped; without a remote
+# name, only the second form skips commits, those on any remote. Nothing is
 # read from stdin.
 set -euo pipefail
 
 HEADER_MAX=72
 BODY_LINE_MAX=100
 
+# Commits the target remote already has are not being published by this push.
+remote="${PRE_COMMIT_REMOTE_NAME:-}"
+
 if [ -n "${PRE_COMMIT_FROM_REF:-}" ] && [ -n "${PRE_COMMIT_TO_REF:-}" ]; then
-  commits="$(git rev-list "$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF")"
+  # After a rebase or a merge from main, the range also holds main's commits.
+  range="$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF"
+  if [ -n "$remote" ]; then
+    commits="$(git rev-list "$range" --not --remotes="$remote")"
+  else
+    commits="$(git rev-list "$range")"
+  fi
 elif [ -n "${PRE_COMMIT_LOCAL_BRANCH:-}" ]; then
   # No range: a whole new history is being pushed.
-  commits="$(git rev-list "$PRE_COMMIT_LOCAL_BRANCH" --not --remotes)"
+  commits="$(git rev-list "$PRE_COMMIT_LOCAL_BRANCH" --not --remotes${remote:+="$remote"})"
 else
   exit 0  # nothing is being pushed
 fi

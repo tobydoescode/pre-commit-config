@@ -162,3 +162,46 @@ def test_empty_commit_with_bad_subject_is_rejected(pushed_repo):
     assert code != 0, output
     assert "empty and unconventional" in output
     assert not pushed_repo.remote_has("refs/heads/feat/empty")
+
+
+# ── commits the remote already has ───────────────────────────
+
+# A bad subject and a header over 72 characters, so both history hooks would report it.
+PUBLISHED = "Server side squash merge " + "p" * 60
+
+
+def _rebase_onto_published_main(repo, tmp_path, message: str) -> tuple[int, str]:
+    """Push `feat/a`, move the remote `main` from another clone, rebase, add, force-push."""
+    repo.git("checkout", "-b", "feat/a")
+    repo.commit("feat: start a thing")
+    code, output = repo.push("feat/a")
+    assert code == 0, output
+
+    other = tmp_path / "other"
+    repo._run("git", "clone", str(repo.remote), str(other), cwd=tmp_path)
+    (other / "elsewhere").write_text("merged on the server\n")
+    repo._run("git", "add", "elsewhere", cwd=other)
+    identity = ("-c", "user.name=Other", "-c", "user.email=other@test")
+    repo._run("git", *identity, "commit", "-m", PUBLISHED, cwd=other)
+    repo._run("git", "push", "origin", "main", cwd=other)
+
+    repo.git("fetch", "origin")
+    repo.git("rebase", "origin/main")
+    repo.commit(message)
+    result = repo._run("git", "push", "--force", "origin", "feat/a", check=False)
+    return result.returncode, result.stdout + result.stderr
+
+
+def test_force_push_after_rebase_ignores_published_commits(pushed_repo, tmp_path):
+    code, output = _rebase_onto_published_main(pushed_repo, tmp_path, "fix: a good follow-up")
+    assert code == 0, output
+    for hook_id in HOOK_IDS:
+        assert _passed(manifest_hook(hook_id)["name"], output), output
+
+
+def test_force_push_after_rebase_reports_only_the_new_commit(pushed_repo, tmp_path):
+    own = "my own unconventional commit " + "m" * 60
+    code, output = _rebase_onto_published_main(pushed_repo, tmp_path, own)
+    assert code != 0, output
+    assert own in output
+    assert PUBLISHED not in output

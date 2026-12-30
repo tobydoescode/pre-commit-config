@@ -216,3 +216,66 @@ def test_unknown_from_ref_fails(git_repo):
     sha = git_repo.commit("fix: good tip")
     result = git_repo.run_hook(from_ref="0" * 39 + "1", to_ref=sha)
     assert result.returncode != 0
+
+
+# ── commits the push target already has ──────────────────────
+
+
+def _git(git_repo, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args],
+        cwd=git_repo.work,
+        env=isolated_env(),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def _publish_bad_commit(git_repo, remote: str) -> None:
+    """Commit BAD on the current branch and push it to `remote`, adding it if needed."""
+    if remote not in _git(git_repo, "remote").split():
+        other = git_repo.work.parent / f"{remote}.git"
+        _git(git_repo, "init", "--bare", "-b", "main", str(other))
+        _git(git_repo, "remote", "add", remote, str(other))
+    git_repo.commit(BAD)
+    _git(git_repo, "push", remote, "HEAD:refs/heads/main")
+
+
+def test_local_branch_checks_commits_only_another_remote_has(git_repo):
+    _publish_bad_commit(git_repo, "other")
+    result = git_repo.run_hook(local_branch="refs/heads/main", remote_name="origin")
+    assert result.returncode != 0
+    assert BAD in result.stderr
+
+
+@pytest.mark.parametrize("name", [pytest.param({}, id="unset"), pytest.param({"remote_name": ""}, id="empty")])
+def test_local_branch_without_remote_name_excludes_every_remote(git_repo, name):
+    _publish_bad_commit(git_repo, "other")
+    result = git_repo.run_hook(local_branch="refs/heads/main", **name)
+    assert result.returncode == 0, result.stderr
+
+
+def test_range_skips_commits_the_target_remote_has(git_repo):
+    base = _git(git_repo, "rev-parse", "HEAD")
+    _publish_bad_commit(git_repo, "origin")
+    sha = git_repo.commit("fix: new work")
+    result = git_repo.run_hook(from_ref=base, to_ref=sha, remote_name="origin")
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "remote, name",
+    [
+        pytest.param("origin", {}, id="remote-name-unset"),
+        pytest.param("origin", {"remote_name": ""}, id="remote-name-empty"),
+        pytest.param("other", {"remote_name": "origin"}, id="only-on-another-remote"),
+    ],
+)
+def test_range_still_checks_commits_the_target_is_not_known_to_have(git_repo, remote, name):
+    base = _git(git_repo, "rev-parse", "HEAD")
+    _publish_bad_commit(git_repo, remote)
+    sha = git_repo.commit("fix: new work")
+    result = git_repo.run_hook(from_ref=base, to_ref=sha, **name)
+    assert result.returncode != 0
+    assert BAD in result.stderr

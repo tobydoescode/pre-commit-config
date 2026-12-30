@@ -82,6 +82,10 @@ and read nothing from stdin, so calling the scripts directly from a git `pre-pus
 checks nothing. pre-commit reports only the first ref of a multi-ref push, so
 `git push origin a b` checks only one of them.
 
+`commit-msg-history` and `commit-msg-lint-history` skip commits the target remote already
+has (as of your last fetch), so rebasing on or merging from `main` does not re-check what is
+already published there.
+
 Only select the uv hooks you actually want — `uv-lock`, `uv-export`, and
 `pip-compile` serve different lockfile/requirements workflows and are not usually
 all needed together.
