@@ -224,10 +224,12 @@ by the workflow, never by hand. On every push to `main`,
 messages since the last tag and, if any warrant it, tags a new version and creates a
 GitHub Release with generated notes:
 
-- `fix:` → patch (`v1.0.0` → `v1.0.1`)
+- `fix:` or `perf:` → patch (`v1.0.0` → `v1.0.1`), as is reverting an already released
+  commit with `git revert` (keep its `This reverts commit <hash>.` line)
 - `feat:` → minor (`v1.0.0` → `v1.1.0`)
-- a `BREAKING CHANGE:` footer → major (`v1.0.0` → `v2.0.0`)
-- `docs:`, `chore:`, `ci:`, `test:` and similar → no release
+- a `!` after the type/scope or a `BREAKING CHANGE:` footer → major (`v1.0.0` → `v2.0.0`)
+- `docs:`, `style:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:` → no release, unless
+  marked as breaking
 
 The test job must pass before the release runs. Consumers pin `rev` to a tag and move to a
 new one with `pre-commit autoupdate`. pre-commit caches each `rev`, so a tag must never be

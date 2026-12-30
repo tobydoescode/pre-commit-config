@@ -28,6 +28,6 @@ jobs:
         with:
           node-version: lts/*
 
-      - run: npx --yes semantic-release@26
+      - run: npx --yes -p semantic-release@26 -p conventional-changelog-conventionalcommits@10 semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
