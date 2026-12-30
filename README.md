@@ -18,7 +18,7 @@ A collection of [pre-commit](https://pre-commit.com/) hooks.
 | `commit-msg-history` | `pre-push` | Flags commits in the push range whose subject does not follow the Conventional Commits format; commit bodies are allowed. |
 | `commit-msg-lint` | `commit-msg` | Checks header length (≤72) and body line length (≤100) on each commit message. |
 | `commit-msg-lint-history` | `pre-push` | Checks header length (≤72) and body line length (≤100) across all commits in the push range. |
-| `branch-name` | `pre-push` | Validates the branch name follows the `<type>/<description>` pattern before pushing. |
+| `branch-name` | `pre-push` | Validates the branch name follows the `<type>/<description>` pattern before pushing. `main` and `master` are always allowed; tags are ignored. |
 | `pip-compile`    | `pre-commit` | Runs `uv pip compile` to regenerate `requirements.txt` from `requirements.in` when either changes. |
 | `uv-lock`        | `pre-commit` | Runs `uv lock` when `pyproject.toml`/`uv.toml`/`uv.lock` change, keeping the lockfile in sync. |
 | `uv-export`      | `pre-commit` | Runs `uv export` to regenerate `requirements.txt` (frozen) whenever `uv.lock` changes. |
@@ -74,12 +74,13 @@ wire up every stage these hooks use. `commit-msg`/`commit-msg-lint` run at the
 the rest at `pre-commit`. Without listing those stages here, the corresponding hooks
 silently never run.
 
-`branch-name` rejects `main`, so it suits repos where `main` only changes through pull
-requests.
+`branch-name` always allows `main` and `master`, and ignores tags.
 
-**Known issue:** pre-commit does not forward the pushed refs on stdin, which
-`branch-name`, `commit-msg-history` and `commit-msg-lint-history` read. Run through
-pre-commit, all three currently pass without checking anything.
+`commit-msg-history`, `commit-msg-lint-history` and `branch-name` only work when run by
+pre-commit: they learn what is being pushed from its `PRE_COMMIT_*` environment variables
+and read nothing from stdin, so calling the scripts directly from a git `pre-push` hook
+checks nothing. pre-commit reports only the first ref of a multi-ref push, so
+`git push origin a b` checks only one of them.
 
 Only select the uv hooks you actually want — `uv-lock`, `uv-export`, and
 `pip-compile` serve different lockfile/requirements workflows and are not usually
@@ -192,7 +193,7 @@ pre-commit-config/
 ├── Makefile                 # local test runner (make test)
 ├── README.md
 ├── package.json             # lets pre-commit `npm pack` this repo for node hooks
-├── pyproject.toml           # pytest config + dev dependency
+├── pyproject.toml           # pytest config + dev dependencies
 ├── uv.lock                  # locked dev dependencies
 ├── hooks/                   # hook implementations
 │   ├── branch-name.sh
@@ -201,7 +202,7 @@ pre-commit-config/
 │   ├── commit-msg-lint-history.sh
 │   └── commit-msg-lint.sh
 └── tests/                   # pytest suite
-    ├── conftest.py          # shared fixtures (run_hook, commit_msg_file)
+    ├── conftest.py          # shared fixtures and helpers
     ├── test_actionlint.py   # runs the manifest entry; skipped if actionlint is absent
     ├── test_branch_name.py
     ├── test_check_commit_msg.py
@@ -212,6 +213,7 @@ pre-commit-config/
     ├── test_hadolint.py     # runs the manifest entry; skipped if hadolint is absent
     ├── test_manifest.py     # checks every hook (e.g. each declares its stages)
     ├── test_markdownlint.py # checks the manifest entry (pinned, markdown-only, node)
+    ├── test_pre_push_e2e.py # real `git push` through pre-commit for the pre-push hooks
     ├── test_shellcheck.py   # runs the manifest entry; skipped if shellcheck is absent
     └── test_yamllint.py     # checks the manifest entry (pinned, yaml-only, not --strict)
 ```

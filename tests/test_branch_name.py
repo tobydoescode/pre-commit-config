@@ -1,31 +1,28 @@
 """Tests for hooks/branch-name.sh (the branch-name pre-push hook).
 
-The hook reads git's pre-push stdin format and validates that the
-remote branch name matches the naming convention:
+The hook reads PRE_COMMIT_REMOTE_BRANCH, set by pre-commit at the pre-push
+stage, and validates that the remote branch name is ``main``, ``master`` or
+matches the naming convention:
   ^(feat|fix|build|docs|style|refactor|perf|test|chore|ci|revert)/[A-Za-z0-9._-]+$
 
-No git repo is needed — the hook only inspects stdin, not git history.
+No git repo is needed — the hook only inspects its environment.
 """
 
 import subprocess
-from pathlib import Path
 
 import pytest
 
+from conftest import HOOKS_DIR, pre_commit_env
+
 HOOK = "branch-name.sh"
-HOOKS_DIR = Path(__file__).resolve().parent.parent / "hooks"
-
-ZERO = "0" * 40
-FAKE_SHA = "a" * 40
 
 
-def _run_hook(branch: str, *, deletion: bool = False) -> subprocess.CompletedProcess:
-    local_sha = ZERO if deletion else FAKE_SHA
-    stdin_line = f"refs/heads/{branch} {local_sha} refs/heads/{branch} {FAKE_SHA}\n"
-    script = HOOKS_DIR / HOOK
+def _run_hook(ref: str | None) -> subprocess.CompletedProcess:
+    variables = {} if ref is None else {"remote_branch": ref}
     return subprocess.run(
-        ["bash", str(script)],
-        input=stdin_line,
+        ["bash", str(HOOKS_DIR / HOOK)],
+        env=pre_commit_env(**variables),
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
     )
@@ -49,10 +46,12 @@ def _run_hook(branch: str, *, deletion: bool = False) -> subprocess.CompletedPro
         pytest.param("perf/query-optimization", id="perf"),
         pytest.param("test/add-unit-tests", id="test"),
         pytest.param("style/lint-fixes", id="style"),
+        pytest.param("main", id="main"),
+        pytest.param("master", id="master"),
     ],
 )
 def test_valid_branch_names(branch):
-    result = _run_hook(branch)
+    result = _run_hook(f"refs/heads/{branch}")
     assert result.returncode == 0, result.stderr
 
 
@@ -63,7 +62,6 @@ def test_valid_branch_names(branch):
     "branch",
     [
         pytest.param("commit-header-body-lint", id="no-type-prefix"),
-        pytest.param("main", id="main"),
         pytest.param("develop", id="develop"),
         pytest.param("my-feature", id="no-slash"),
         pytest.param("feature/thing", id="wrong-type"),
@@ -72,33 +70,25 @@ def test_valid_branch_names(branch):
     ],
 )
 def test_invalid_branch_names(branch):
-    result = _run_hook(branch)
+    result = _run_hook(f"refs/heads/{branch}")
     assert result.returncode != 0
     assert "does not follow the pattern" in result.stderr
 
 
-# ── branch deletion is ignored ────────────────────────────────
+# ── refs that are not checked ────────────────────────────────
 
 
-def test_branch_deletion_is_ignored():
-    result = _run_hook("bad-name", deletion=True)
-    assert result.returncode == 0
+def test_tag_ref_passes():
+    result = _run_hook("refs/tags/v1.0.0")
+    assert result.returncode == 0, result.stderr
 
 
-# ── multiple refs in one push ────────────────────────────────
+@pytest.mark.parametrize("ref", [pytest.param(None, id="unset"), pytest.param("", id="empty")])
+def test_no_remote_branch_passes(ref):
+    result = _run_hook(ref)
+    assert result.returncode == 0, result.stderr
 
 
-def test_one_bad_ref_among_good():
-    stdin_lines = (
-        f"refs/heads/feat/good {FAKE_SHA} refs/heads/feat/good {FAKE_SHA}\n"
-        f"refs/heads/bad-name {FAKE_SHA} refs/heads/bad-name {FAKE_SHA}\n"
-    )
-    script = HOOKS_DIR / HOOK
-    result = subprocess.run(
-        ["bash", str(script)],
-        input=stdin_lines,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode != 0
-    assert "bad-name" in result.stderr
+def test_failure_says_main_and_master_are_allowed():
+    result = _run_hook("refs/heads/bad-name")
+    assert "`main` and `master` are always allowed" in result.stderr

@@ -80,6 +80,8 @@
   entry: hooks/commit-msg-history.sh
   language: script
   stages: [pre-push]
+  always_run: true
+  pass_filenames: false
 
 - id: commit-msg-lint
   name: commit message lint
@@ -94,13 +96,17 @@
   entry: hooks/commit-msg-lint-history.sh
   language: script
   stages: [pre-push]
+  always_run: true
+  pass_filenames: false
 
 - id: branch-name
   name: branch name
-  description: Validates the branch name follows the conventional type/description pattern before pushing.
+  description: Validates the branch name follows the conventional type/description pattern before pushing. main and master are always allowed.
   entry: hooks/branch-name.sh
   language: script
   stages: [pre-push]
+  always_run: true
+  pass_filenames: false
 
 - id: pip-compile
   name: pip-compile

@@ -4,6 +4,7 @@ As more hooks are added, tests for each hook live in their own
 `tests/test_<hook>.py` module and reuse `run_hook` from here.
 """
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -24,6 +25,13 @@ def manifest_hook(hook_id: str) -> dict:
             key, _, value = line.strip().partition(":")
             hook[key] = value.strip()
     return hook
+
+
+def pre_commit_env(**variables: str) -> dict:
+    """The inherited environment with only the given PRE_COMMIT_* variables set."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PRE_COMMIT_")}
+    env.update({f"PRE_COMMIT_{k.upper()}": v for k, v in variables.items()})
+    return env
 
 
 @pytest.fixture

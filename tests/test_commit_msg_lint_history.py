@@ -1,19 +1,18 @@
 """Tests for hooks/commit-msg-lint-history.sh (the pre-push lint hook).
 
 Checks header-max-length (72) and body-max-line-length (100) across all
-commits in a push range.
+commits being pushed, taken from the PRE_COMMIT_* variables pre-commit sets
+at the pre-push stage.
 """
 
 import subprocess
-import textwrap
-from pathlib import Path
 
 import pytest
 
-HOOK = "commit-msg-lint-history.sh"
-HOOKS_DIR = Path(__file__).resolve().parent.parent / "hooks"
+from conftest import HOOKS_DIR, pre_commit_env
 
-ZERO = "0" * 40
+HOOK = "commit-msg-lint-history.sh"
+BAD = "a" * 73
 
 
 @pytest.fixture
@@ -75,12 +74,11 @@ def git_repo(tmp_path):
 
     repo.commit = _commit
 
-    def _run_hook(local_sha: str, remote_sha: str) -> subprocess.CompletedProcess:
-        stdin_line = f"refs/heads/main {local_sha} refs/heads/main {remote_sha}\n"
-        script = HOOKS_DIR / HOOK
+    def _run_hook(**variables: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", str(script)],
-            input=stdin_line,
+            ["bash", str(HOOKS_DIR / HOOK)],
+            env=pre_commit_env(**variables),
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             cwd=work,
@@ -111,7 +109,7 @@ def test_single_valid_commit(git_repo, message):
         text=True,
         check=True,
     ).stdout.strip()
-    result = git_repo.run_hook(sha, base)
+    result = git_repo.run_hook(from_ref=base, to_ref=sha)
     assert result.returncode == 0, result.stderr
 
 
@@ -125,7 +123,7 @@ def test_multiple_valid_commits(git_repo):
     ).stdout.strip()
     git_repo.commit("feat: first thing")
     sha = git_repo.commit("fix: second thing\n\nshort body")
-    result = git_repo.run_hook(sha, base)
+    result = git_repo.run_hook(from_ref=base, to_ref=sha)
     assert result.returncode == 0, result.stderr
 
 
@@ -141,7 +139,7 @@ def test_header_too_long(git_repo):
         text=True,
         check=True,
     ).stdout.strip()
-    result = git_repo.run_hook(sha, base)
+    result = git_repo.run_hook(from_ref=base, to_ref=sha)
     assert result.returncode != 0
     assert "header too long" in result.stderr
 
@@ -159,7 +157,7 @@ def test_body_line_too_long(git_repo):
         text=True,
         check=True,
     ).stdout.strip()
-    result = git_repo.run_hook(sha, base)
+    result = git_repo.run_hook(from_ref=base, to_ref=sha)
     assert result.returncode != 0
     assert "body line" in result.stderr
 
@@ -177,7 +175,7 @@ def test_header_and_body_both_fail(git_repo):
         text=True,
         check=True,
     ).stdout.strip()
-    result = git_repo.run_hook(sha, base)
+    result = git_repo.run_hook(from_ref=base, to_ref=sha)
     assert result.returncode != 0
     assert "header too long" in result.stderr
     assert "body line" in result.stderr
@@ -197,22 +195,36 @@ def test_one_bad_among_good(git_repo):
     git_repo.commit("feat: good one")
     git_repo.commit("a" * 73)
     sha = git_repo.commit("fix: another good one")
-    result = git_repo.run_hook(sha, base)
+    result = git_repo.run_hook(from_ref=base, to_ref=sha)
     assert result.returncode != 0
 
 
-# ── edge: branch deletion ────────────────────────────────────
+# ── no range: pre-commit set only the local branch ───────────
 
 
-def test_branch_deletion_is_ignored(git_repo):
-    result = git_repo.run_hook(ZERO, "abc1234abc1234abc1234abc1234abc1234abc123")
-    assert result.returncode == 0
+def test_local_branch_only_rejects_bad_commit(git_repo):
+    """Without FROM/TO the hook checks commits not reachable from any remote."""
+    git_repo.commit(BAD)
+    git_repo.commit("fix: good tip")
+    result = git_repo.run_hook(local_branch="refs/heads/main")
+    assert result.returncode != 0
+    assert BAD in result.stderr
 
 
-# ── edge: new branch ─────────────────────────────────────────
+def test_local_branch_only_accepts_good_commits(git_repo):
+    git_repo.commit("fix: good tip")
+    result = git_repo.run_hook(local_branch="refs/heads/main")
+    assert result.returncode == 0, result.stderr
 
 
-def test_new_branch_with_bad_commit(git_repo):
-    sha = git_repo.commit("a" * 73)
-    result = git_repo.run_hook(sha, ZERO)
+def test_no_variables_passes(git_repo):
+    git_repo.commit(BAD)
+    result = git_repo.run_hook()
+    assert result.returncode == 0, result.stderr
+
+
+def test_unknown_from_ref_fails(git_repo):
+    """A failing `git rev-list` must abort the hook rather than check nothing."""
+    sha = git_repo.commit("fix: good tip")
+    result = git_repo.run_hook(from_ref="0" * 39 + "1", to_ref=sha)
     assert result.returncode != 0

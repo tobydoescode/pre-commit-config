@@ -17,3 +17,14 @@ def test_every_hook_declares_its_stages():
     # would run once per stage on every commit. Declaring stages keeps it to one.
     missing = [hook_id for hook_id in HOOK_IDS if "stages" not in manifest_hook(hook_id)]
     assert not missing, f"hooks without stages: {missing}"
+
+
+def test_pre_push_hooks_always_run_without_filenames():
+    # Without `always_run`, pre-commit skips a hook when the pushed range changes no
+    # files; with filenames it may run the script once per batch.
+    pre_push = [h for h in HOOK_IDS if manifest_hook(h).get("stages") == "[pre-push]"]
+    assert sorted(pre_push) == ["branch-name", "commit-msg-history", "commit-msg-lint-history"]
+    for hook_id in pre_push:
+        hook = manifest_hook(hook_id)
+        assert hook.get("always_run") == "true", hook_id
+        assert hook.get("pass_filenames") == "false", hook_id

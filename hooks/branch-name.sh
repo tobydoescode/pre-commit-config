@@ -4,27 +4,26 @@
 #
 # Branch names must match:
 #   ^(feat|fix|build|docs|style|refactor|perf|test|chore|ci|revert)/[A-Za-z0-9._-]+$
+# `main` and `master` are always allowed.
 #
-# This hook reads the pre-push stdin and checks each target ref.
+# Runs under pre-commit, which describes the push in environment variables:
+# PRE_COMMIT_REMOTE_BRANCH is the full remote ref. Nothing is read from stdin.
+# Refs that are not branches (tags) are not checked.
 set -euo pipefail
 
 pattern='^(feat|fix|build|docs|style|refactor|perf|test|chore|ci|revert)/[A-Za-z0-9._-]+$'
 
-zero='0000000000000000000000000000000000000000'
-fail=0
+ref="${PRE_COMMIT_REMOTE_BRANCH:-}"
+case "$ref" in
+  refs/heads/main | refs/heads/master) exit 0 ;;
+  refs/heads/*) ;;
+  *) exit 0 ;;  # nothing being pushed, or not a branch
+esac
 
-while read -r local_ref local_sha remote_ref remote_sha; do
-  [ "$local_sha" = "$zero" ] && continue  # branch deletion
+branch="${ref#refs/heads/}"
 
-  branch="${remote_ref#refs/heads/}"
-
-  if ! printf '%s' "$branch" | grep -Eq "$pattern"; then
-    printf '✖ branch name does not follow the pattern: %s\n' "$branch" >&2
-    fail=1
-  fi
-done
-
-if [ "$fail" -ne 0 ]; then
+if ! printf '%s' "$branch" | grep -Eq "$pattern"; then
+  printf '✖ branch name does not follow the pattern: %s\n' "$branch" >&2
   cat >&2 <<'EOF'
 
 Branch names must match:
@@ -40,6 +39,8 @@ Examples:
   feat/add-auth
   fix/login-bug
   chore/bump-deps
+
+`main` and `master` are always allowed.
 EOF
   exit 1
 fi
