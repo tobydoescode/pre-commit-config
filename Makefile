@@ -10,4 +10,4 @@ UV ?= uv
 .PHONY: test
 
 test: ## Run the pre-commit hook test suite
-	$(UV) run pytest
+	$(UV) run --locked pytest

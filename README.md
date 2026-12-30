@@ -110,6 +110,9 @@ machine must already have the underlying tools available on `PATH`:
 - `commit-msg-lint-history` requires `bash` and `git`.
 - `branch-name` requires `bash`.
 
+The `language: python` hooks (`yamllint` and the uv hooks) need Python 3.10 or later,
+because pre-commit pip-installs this repo into each hook's environment.
+
 The uv hooks (`uv-lock`, `uv-export`, `uv-sync`, `uv-audit`, `pip-compile`) use
 `language: python` but do not declare `uv` as a dependency of the hook environment, so
 `uv` must be on `PATH` (e.g. `brew install uv`). Notes:
@@ -260,7 +263,7 @@ The config only takes effect once Renovate is enabled for the repository.
 Tests are written with [pytest](https://docs.pytest.org/) and run via [uv](https://docs.astral.sh/uv/):
 
 ```bash
-make test        # or: uv run pytest
+make test        # or: uv run --locked pytest
 ```
 
 Adding a new hook:
