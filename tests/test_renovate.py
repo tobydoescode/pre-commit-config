@@ -32,6 +32,13 @@ def captures(path: str) -> dict:
     return found
 
 
+def find(pattern: str, text: str) -> str:
+    """The first group of `pattern` in `text`, failing with the pattern if there is none."""
+    match = re.search(pattern, text, re.M)
+    assert match, f"nothing matches {pattern!r}"
+    return match.group(1)
+
+
 def manifest_pin(hook_id: str, separator: str) -> str:
     (requirement,) = json.loads(manifest_hook(hook_id)["additional_dependencies"])
     return requirement.rsplit(separator, 1)[1]
@@ -47,6 +54,21 @@ def test_manifest_pins_are_tracked():
     assert found["markdownlint-cli2"]["currentValue"] == manifest_pin("markdownlint", "@")
 
 
+def test_every_manifest_dependency_is_tracked():
+    text = (REPO_ROOT / MANIFEST).read_text()
+    lists = re.findall(r"^\s*additional_dependencies:(.*)$", text, re.M)
+    requirements = [r for value in lists for r in json.loads(value)]
+    tracked = {
+        f"{dep}{separator}{groups['currentValue']}"
+        for dep, groups in captures(MANIFEST).items()
+        for separator in ("==", "@")
+    }
+
+    assert requirements
+    untracked = [r for r in requirements if r not in tracked]
+    assert not untracked, f"pins no Renovate custom manager captures: {untracked}"
+
+
 def test_ci_linter_versions_are_tracked():
     workflow = (REPO_ROOT / TEST_WORKFLOW).read_text()
     env_vars = {
@@ -59,7 +81,7 @@ def test_ci_linter_versions_are_tracked():
 
     assert set(found) == set(env_vars)
     for dep_name, variable in env_vars.items():
-        expected = re.search(rf'^\s*{variable}: "([^"]+)"$', workflow, re.M).group(1)
+        expected = find(rf'^\s*{variable}: "([^"]+)"$', workflow)
         assert found[dep_name]["datasource"] == "github-releases", dep_name
         assert found[dep_name]["currentValue"] == expected, dep_name
 
@@ -71,7 +93,7 @@ def test_release_npx_packages_are_tracked():
 
     assert set(found) == {"semantic-release", "conventional-changelog-conventionalcommits"}
     for dep_name, groups in found.items():
-        expected = re.search(rf"\s-p {re.escape(dep_name)}@(\S+)", workflow).group(1)
+        expected = find(rf"\s-p {re.escape(dep_name)}@(\S+)", workflow)
         assert groups["datasource"] == "npm", dep_name
         assert groups["currentValue"] == expected, dep_name
 
@@ -85,6 +107,9 @@ def test_every_version_env_var_in_test_workflow_is_annotated():
         lines[i].strip() for i in versions if not lines[i - 1].strip().startswith("# renovate:")
     ]
     assert not unannotated, f"versions without a '# renovate:' line above: {unannotated}"
+    # A malformed annotation is still a comment, but captures nothing.
+    captured = captures(TEST_WORKFLOW)
+    assert len(captured) == len(versions), f"only captured: {sorted(captured)}"
 
 
 def test_config_is_valid_json_with_lockfile_handling():
@@ -108,3 +133,4 @@ def test_manifest_pin_updates_are_not_automerged():
     assert rules[manifest]["semanticCommitType"] == "fix"
     # Later rules override earlier ones.
     assert manifest > patch
+    assert not [r for r in rules[manifest + 1 :] if r.get("automerge") is True]
