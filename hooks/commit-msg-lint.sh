@@ -13,8 +13,10 @@ BODY_LINE_MAX=100
 
 msg_file="$1"
 
-# Strip comment lines and trailing whitespace.
-msg="$(grep -v '^#' "$msg_file" || true)"
+# Drop git's scissors line and everything below it (the diff `git commit -v`
+# appends), then strip comment lines.
+msg="$(sed '/^# ------------------------ >8 ------------------------$/,$d' "$msg_file" |
+  grep -v '^#' || true)"
 
 # Header is the first non-empty line.
 header="$(printf '%s\n' "$msg" | sed '/^[[:space:]]*$/d' | head -n1 || true)"

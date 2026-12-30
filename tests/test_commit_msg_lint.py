@@ -100,3 +100,21 @@ def test_blank_body_lines_pass(run_hook, commit_msg_file):
     msg = "fix: ok\n\n\n\nshort line\n"
     result = run_hook(HOOK, commit_msg_file(msg))
     assert result.returncode == 0, result.stderr
+
+
+# ── git commit -v ─────────────────────────────────────────────
+
+SCISSORS = "# ------------------------ >8 ------------------------"
+
+
+def test_diff_below_scissors_line_is_ignored(run_hook, commit_msg_file):
+    msg = f"fix: ok\n\nshort body\n{SCISSORS}\n# Do not modify the line above.\n+{'d' * 149}"
+    result = run_hook(HOOK, commit_msg_file(msg))
+    assert result.returncode == 0, result.stderr
+
+
+def test_long_body_line_above_scissors_line_still_fails(run_hook, commit_msg_file):
+    msg = f"fix: ok\n\n{'b' * 101}\n{SCISSORS}\n+{'d' * 149}"
+    result = run_hook(HOOK, commit_msg_file(msg))
+    assert result.returncode != 0
+    assert result.stderr.count("body-max-line-length") == 1
