@@ -92,3 +92,19 @@ def test_config_is_valid_json_with_lockfile_handling():
 
     assert config["lockFileMaintenance"]["enabled"] is True
     assert config["pep621"]["rangeStrategy"] == "update-lockfile"
+
+
+def test_manifest_pin_updates_are_not_automerged():
+    # Merging a manifest pin bump publishes a release to consumers.
+    rules = load_config()["packageRules"]
+    (manifest,) = [i for i, r in enumerate(rules) if r.get("matchFileNames") == [MANIFEST]]
+    (patch,) = [
+        i
+        for i, r in enumerate(rules)
+        if "patch" in r.get("matchUpdateTypes", []) and r.get("automerge") is True
+    ]
+
+    assert rules[manifest].get("automerge") is False
+    assert rules[manifest]["semanticCommitType"] == "fix"
+    # Later rules override earlier ones.
+    assert manifest > patch

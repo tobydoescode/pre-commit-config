@@ -244,9 +244,10 @@ moved once published.
 [`renovate.json`](renovate.json) configures [Renovate](https://docs.renovatebot.com/) to open
 update PRs for the GitHub Actions refs, the Python dev dependencies and `uv.lock` (refreshed
 weekly too), the Python version files, the tools pinned in `.pre-commit-hooks.yaml`, the linter
-versions CI downloads and the semantic-release packages. Patch updates automerge; minor updates
-wait 7 days and major updates 30, and neither automerges. Bumps to the manifest's pins are
-committed as `fix(deps)`, so they cut a patch release.
+versions CI downloads and the semantic-release packages. Patch updates automerge, except to the
+manifest's pins; minor updates wait 7 days and major updates 30, and neither automerges. Bumps to
+the manifest's pins are committed as `fix(deps)`, so they cut a patch release. They are never
+automerged, because merging one publishes a release to consumers.
 
 The config only takes effect once Renovate is enabled for the repository.
 

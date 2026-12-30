@@ -62,9 +62,10 @@
       "minimumReleaseAge": "30 days"
     },
     {
-      "description": "Pins in the hook manifest change what consumers run, so the bump must cut a release: fix(deps) gives a patch release, chore(deps) would give none.",
+      "description": "Pins in the hook manifest change what consumers run. The bump must cut a release (fix(deps) gives a patch release, chore(deps) would give none), so it is never automerged: a person reviews it first.",
       "matchFileNames": [".pre-commit-hooks.yaml"],
-      "semanticCommitType": "fix"
+      "semanticCommitType": "fix",
+      "automerge": false
     },
     {
       "description": ".python-version and .tool-versions must name the same Python, so bump them in one PR.",
