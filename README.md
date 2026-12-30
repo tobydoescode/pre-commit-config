@@ -1,0 +1,249 @@
+# pre-commit-config
+
+A collection of [pre-commit](https://pre-commit.com/) hooks.
+
+## Available hooks
+
+| id             | stage        | description                                                                                          |
+| -------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
+| `terraform-fmt`  | `pre-commit` | Runs `terraform fmt` recursively and fails if any file is not canonically formatted.                 |
+| `terragrunt-fmt` | `pre-commit` | Runs `terragrunt hcl fmt --check --diff` and fails if any HCL file is not canonically formatted.     |
+| `actionlint`     | `pre-commit` | Lints staged GitHub Actions workflow files with [actionlint](https://github.com/rhysd/actionlint). Uses the locally installed binary, so nothing is downloaded. |
+| `gitleaks`       | `pre-commit` | Scans staged changes for hardcoded secrets with [gitleaks](https://github.com/gitleaks/gitleaks); findings are redacted in the output. Uses the locally installed binary, so nothing is downloaded. |
+| `yamllint`       | `pre-commit` | Lints staged YAML files with [yamllint](https://yamllint.readthedocs.io/) using the repo's own `.yamllint` config. Errors fail the commit; warnings are reported only. |
+| `markdownlint`   | `pre-commit` | Lints staged Markdown files with [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) using the repo's own `.markdownlint.*` config. Needs Node 22+. |
+| `hadolint`       | `pre-commit` | Lints staged Dockerfiles with [hadolint](https://github.com/hadolint/hadolint). Uses the locally installed binary, so nothing is downloaded. |
+| `shellcheck`     | `pre-commit` | Lints staged shell scripts with [ShellCheck](https://www.shellcheck.net/). Uses the locally installed binary, so nothing is downloaded. |
+| `commit-msg`     | `commit-msg` | Enforces the [Conventional Commits](https://www.conventionalcommits.org/) format (allows `Merge`/`Revert`). |
+| `commit-msg-history` | `pre-push` | Flags commits in the push range whose subject does not follow the Conventional Commits format; commit bodies are allowed. |
+| `commit-msg-lint` | `commit-msg` | Checks header length (≤72) and body line length (≤100) on each commit message. |
+| `commit-msg-lint-history` | `pre-push` | Checks header length (≤72) and body line length (≤100) across all commits in the push range. |
+| `branch-name` | `pre-push` | Validates the branch name follows the `<type>/<description>` pattern before pushing. |
+| `pip-compile`    | `pre-commit` | Runs `uv pip compile` to regenerate `requirements.txt` from `requirements.in` when either changes. |
+| `uv-lock`        | `pre-commit` | Runs `uv lock` when `pyproject.toml`/`uv.toml`/`uv.lock` change, keeping the lockfile in sync. |
+| `uv-export`      | `pre-commit` | Runs `uv export` to regenerate `requirements.txt` (frozen) whenever `uv.lock` changes. |
+| `uv-sync`        | `post-checkout`, `post-merge`, `post-rewrite` | Runs `uv sync --locked` after checkout/pull/rebase so the environment matches the lockfile. |
+| `uv-audit`       | `pre-commit` | Runs `uv audit` on the project dependencies when `pyproject.toml`/`uv.toml`/`uv.lock` change. **Note: `uv audit` is an experimental uv command and may change without warning; the hook passes `--preview-features audit-command`.** |
+
+## Usage
+
+Add this repo to a project's `.pre-commit-config.yaml` and select the hooks you want by `id`:
+
+```yaml
+---
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
+  - pre-push
+  - post-checkout
+  - post-merge
+  - post-rewrite
+
+repos:
+  - repo: https://github.com/tobydoescode/pre-commit-config
+    rev: v1.0.0   # pin to a release tag; see Releases below
+    hooks:
+      - id: terraform-fmt
+      - id: terragrunt-fmt
+      - id: actionlint
+      - id: gitleaks
+      - id: yamllint
+      - id: markdownlint
+      - id: commit-msg
+      - id: commit-msg-history
+      - id: commit-msg-lint
+      - id: commit-msg-lint-history
+      - id: branch-name
+      - id: uv-lock
+      - id: uv-export
+      - id: uv-sync
+      - id: uv-audit
+      - id: pip-compile
+```
+
+Then install the hooks:
+
+```bash
+pre-commit install
+```
+
+The `default_install_hook_types` line is what makes a plain `pre-commit install`
+wire up every stage these hooks use. `commit-msg`/`commit-msg-lint` run at the
+`commit-msg` stage; `commit-msg-history`, `commit-msg-lint-history` and
+`branch-name` at `pre-push`; `uv-sync` at `post-checkout`/`post-merge`/`post-rewrite`;
+the rest at `pre-commit`. Without listing those stages here, the corresponding hooks
+silently never run.
+
+`branch-name` rejects `main`, so it suits repos where `main` only changes through pull
+requests.
+
+**Known issue:** pre-commit does not forward the pushed refs on stdin, which
+`branch-name`, `commit-msg-history` and `commit-msg-lint-history` read. Run through
+pre-commit, all three currently pass without checking anything.
+
+Only select the uv hooks you actually want — `uv-lock`, `uv-export`, and
+`pip-compile` serve different lockfile/requirements workflows and are not usually
+all needed together.
+
+### Requirements
+
+The Terraform/actionlint/gitleaks/commit hooks use `language: system`/`script`, so the consuming
+machine must already have the underlying tools available on `PATH`:
+
+- `terraform-fmt` requires `terraform`.
+- `terragrunt-fmt` requires `terragrunt`.
+- `actionlint` requires `actionlint`, e.g. `brew install actionlint`. It runs on files in
+  `.github/workflows/`, and also checks `run:` scripts with ShellCheck when `shellcheck`
+  is on `PATH`.
+- `gitleaks` requires `gitleaks` v8.19 or later (for the `gitleaks git` command), e.g.
+  `brew install gitleaks`. Unlike the upstream gitleaks hook (`language: golang`), it does
+  not download and build gitleaks from GitHub. It uses the repo's `.gitleaks.toml` and
+  `.gitleaksignore` if present, otherwise gitleaks' built-in rules.
+- `commit-msg` requires `bash`.
+- `commit-msg-history` requires `bash` and `git`.
+- `commit-msg-lint` requires `bash`.
+- `commit-msg-lint-history` requires `bash` and `git`.
+- `branch-name` requires `bash`.
+
+The uv hooks (`uv-lock`, `uv-export`, `uv-sync`, `uv-audit`, `pip-compile`) use
+`language: python` but do not declare `uv` as a dependency of the hook environment, so
+`uv` must be on `PATH` (e.g. `brew install uv`). Notes:
+
+- `uv-lock` rewrites `uv.lock` in the working tree when it drifts from `pyproject.toml`.
+  If the lockfile changes, pre-commit fails the commit so you can `git add uv.lock`
+  and commit again; if nothing changes, the commit proceeds.
+- `uv-audit` runs the **experimental** `uv audit` command (passed
+  `--preview-features audit-command`); its behaviour may change without warning
+  across uv releases.
+- `uv-sync` runs at `post-checkout`/`post-merge`/`post-rewrite`, so those hook types
+  must be installed (see the `default_install_hook_types` list above).
+
+`yamllint` also uses `language: python`: pre-commit pip-installs the pinned yamllint
+into its own environment (from your configured pip index), so nothing needs installing
+by hand. The environment is built once, on the first run after installing or bumping
+`rev`, and reused after that. Notes:
+
+- It reads the consuming repo's `.yamllint`, `.yamllint.yml` or `.yamllint.yaml`; without
+  one, yamllint's default (strict) config applies.
+- Only errors fail the commit. To fail on warnings too, add `args: [--strict]` under the
+  hook in your `.pre-commit-config.yaml`.
+
+`markdownlint` uses `language: node`: pre-commit npm-installs the pinned
+markdownlint-cli2 into its own environment and runs it with your system Node, so Node 22
+or later must be on `PATH` (e.g. `brew install node`). Notes:
+
+- Packages come from whatever npm registry your machine is configured for (`~/.npmrc` or
+  `npm_config_registry`); with no configuration that is the public `registry.npmjs.org`.
+- It reads the consuming repo's `.markdownlint.jsonc/.json/.yaml/.yml` or
+  `.markdownlint-cli2.*` config; without one, markdownlint's default rules (all enabled)
+  apply.
+- This repo has a `package.json` only because pre-commit runs `npm pack` on a hook repo
+  that provides node hooks. It has no dependencies of its own.
+
+`hadolint` and `shellcheck` use `language: system`, like `gitleaks`: they run the binary on
+your `PATH`, so install them first (e.g. `brew install hadolint shellcheck`). Notes:
+
+- `hadolint` runs on files pre-commit identifies as Dockerfiles (`Dockerfile`, `*.Dockerfile`);
+  it reads the consuming repo's `.hadolint.yaml` if present.
+- `shellcheck` runs on files pre-commit identifies as shell (by extension or shebang); it reads
+  the consuming repo's `.shellcheckrc` if present.
+- Neither pins a version: the one on `PATH` runs, so CI images and laptops should install a
+  comparable release.
+
+## The `commit-msg` format
+
+The subject line must match one of:
+
+- `Merge ...`
+- `Revert ...`
+- `<type>(<optional scope>)<optional !>: <subject>`
+
+Where:
+
+- **type** is one of: `feat`, `fix`, `build`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `ci`, `revert`
+- **scope** is optional, in parentheses, lowercase `[a-z0-9._-]`
+- **`!`** optionally marks a breaking change
+- **subject** starts with `[a-z0-9]` and is at most 70 characters
+
+Examples:
+
+```
+feat(auth): add token refresh endpoint
+fix: handle empty response body
+refactor(api)!: drop deprecated v1 routes
+```
+
+`commit-msg` applies this to the message being committed; `commit-msg-history` applies it
+to the subject of each commit being pushed, and allows any body.
+
+## Layout
+
+```
+pre-commit-config/
+├── .github/workflows/
+│   ├── release.yml          # on push to main: test, then release
+│   └── test.yml             # on pull requests: make test
+├── .gitignore
+├── .pre-commit-config.yaml  # hooks this repo runs on itself
+├── .pre-commit-hooks.yaml   # manifest: the hooks this repo offers
+├── .python-version          # Python version used by uv
+├── .releaserc.json          # semantic-release config
+├── .tool-versions           # Python version for asdf/mise
+├── Makefile                 # local test runner (make test)
+├── README.md
+├── package.json             # lets pre-commit `npm pack` this repo for node hooks
+├── pyproject.toml           # pytest config + dev dependency
+├── uv.lock                  # locked dev dependencies
+├── hooks/                   # hook implementations
+│   ├── branch-name.sh
+│   ├── check-commit-msg.sh
+│   ├── commit-msg-history.sh
+│   ├── commit-msg-lint-history.sh
+│   └── commit-msg-lint.sh
+└── tests/                   # pytest suite
+    ├── conftest.py          # shared fixtures (run_hook, commit_msg_file)
+    ├── test_actionlint.py   # runs the manifest entry; skipped if actionlint is absent
+    ├── test_branch_name.py
+    ├── test_check_commit_msg.py
+    ├── test_commit_msg_history.py
+    ├── test_commit_msg_lint.py
+    ├── test_commit_msg_lint_history.py
+    ├── test_gitleaks.py     # runs the manifest entry; skipped if gitleaks is absent
+    ├── test_hadolint.py     # runs the manifest entry; skipped if hadolint is absent
+    ├── test_manifest.py     # checks every hook (e.g. each declares its stages)
+    ├── test_markdownlint.py # checks the manifest entry (pinned, markdown-only, node)
+    ├── test_shellcheck.py   # runs the manifest entry; skipped if shellcheck is absent
+    └── test_yamllint.py     # checks the manifest entry (pinned, yaml-only, not --strict)
+```
+
+## Releases
+
+Releases are cut automatically by the `release` GitHub Actions workflow - tags are created
+by the workflow, never by hand. On every push to `main`,
+[semantic-release](https://semantic-release.gitbook.io/) reads the Conventional Commit
+messages since the last tag and, if any warrant it, tags a new version and creates a
+GitHub Release with generated notes:
+
+- `fix:` → patch (`v1.0.0` → `v1.0.1`)
+- `feat:` → minor (`v1.0.0` → `v1.1.0`)
+- a `BREAKING CHANGE:` footer → major (`v1.0.0` → `v2.0.0`)
+- `docs:`, `chore:`, `ci:`, `test:` and similar → no release
+
+The test job must pass before the release runs. Consumers pin `rev` to a tag and move to a
+new one with `pre-commit autoupdate`. pre-commit caches each `rev`, so a tag must never be
+moved once published.
+
+## Development
+
+Tests are written with [pytest](https://docs.pytest.org/) and run via [uv](https://docs.astral.sh/uv/):
+
+```bash
+make test        # or: uv run pytest
+```
+
+Adding a new hook:
+
+1. Add the implementation under `hooks/`.
+2. Declare it in `.pre-commit-hooks.yaml`, including `stages:` - a hook without one runs
+   at every installed hook type, i.e. several times per commit.
+3. Add a `tests/test_<hook>.py` module reusing the fixtures in `tests/conftest.py`.

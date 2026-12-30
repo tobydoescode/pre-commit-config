@@ -1,0 +1,59 @@
+---
+name: test
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      HADOLINT_VERSION: "2.19.0"
+      ACTIONLINT_VERSION: "1.7.12"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      # shellcheck is not installed here: it ships on the runner image.
+      - name: Install pinned linters
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          dl="$RUNNER_TEMP/downloads"
+          mkdir -p "$bin" "$dl"
+
+          gh release download "v$GITLEAKS_VERSION" --repo gitleaks/gitleaks \
+            --pattern "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" --dir "$dl"
+          tar -xzf "$dl/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -C "$bin" gitleaks
+
+          gh release download "v$HADOLINT_VERSION" --repo hadolint/hadolint \
+            --pattern hadolint-linux-x86_64 --dir "$dl"
+          mv "$dl/hadolint-linux-x86_64" "$bin/hadolint"
+          chmod +x "$bin/hadolint"
+
+          gh release download "v$ACTIONLINT_VERSION" --repo rhysd/actionlint \
+            --pattern "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" --dir "$dl"
+          tar -xzf "$dl/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" -C "$bin" actionlint
+
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - run: make test
+
+      # Tests skip when a linter is absent, so fail loudly rather than pass on a skip.
+      - name: Check no linter was missing
+        run: |
+          missing=0
+          for tool in gitleaks hadolint shellcheck actionlint; do
+            if ! command -v "$tool" >/dev/null; then
+              echo "::error::$tool is not on PATH, so its tests were skipped"
+              missing=1
+            fi
+          done
+          exit "$missing"

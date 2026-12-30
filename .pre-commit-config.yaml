@@ -1,0 +1,21 @@
+---
+# Hooks this repo runs on itself. They are declared as `repo: local` so that they run
+# the working-tree versions rather than a pinned release of this repo.
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
+
+repos:
+  - repo: local
+    hooks:
+      - id: actionlint
+        name: actionlint
+        entry: actionlint
+        language: system
+        stages: [pre-commit]
+        files: ^\.github/workflows/[^/]+\.ya?ml$
+      - id: commit-msg
+        name: commit message
+        entry: hooks/check-commit-msg.sh
+        language: script
+        stages: [commit-msg]
