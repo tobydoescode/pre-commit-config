@@ -68,9 +68,9 @@
       "automerge": false
     },
     {
-      "description": ".python-version and .tool-versions must name the same Python, so bump them in one PR.",
+      "description": ".python-version and .tool-versions must name the same Python, so bump them in one PR. Matched by depName: the asdf manager's packageName for Python is python/cpython.",
       "matchManagers": ["pyenv", "asdf"],
-      "matchPackageNames": ["python"],
+      "matchDepNames": ["python"],
       "groupName": "python version"
     }
   ]

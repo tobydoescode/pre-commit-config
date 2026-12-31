@@ -134,3 +134,23 @@ def test_manifest_pin_updates_are_not_automerged():
     # Later rules override earlier ones.
     assert manifest > patch
     assert not [r for r in rules[manifest + 1 :] if r.get("automerge") is True]
+
+
+def test_python_version_files_are_grouped_by_dep_name():
+    # Group by depName, not packageName: Renovate's asdf manager calls the dependency
+    # `python` but its package `python/cpython`, so a packageName match left .tool-versions
+    # out of the group and it got a PR of its own.
+    (rule,) = [r for r in load_config()["packageRules"] if r.get("groupName") == "python version"]
+
+    assert set(rule["matchManagers"]) == {"pyenv", "asdf"}
+    assert rule["matchDepNames"] == ["python"]
+    assert "matchPackageNames" not in rule
+
+
+def test_python_version_files_agree():
+    # The two files are bumped from different datasources, so one can run ahead of the
+    # other. Fail the grouped PR rather than merge a mismatch.
+    pyenv = (REPO_ROOT / ".python-version").read_text().strip()
+    asdf = find(r"^python\s+(\S+)", (REPO_ROOT / ".tool-versions").read_text())
+
+    assert pyenv == asdf
