@@ -39,7 +39,7 @@
   entry: yamllint
   language: python
   stages: [pre-commit]
-  additional_dependencies: ["yamllint==1.37.1"]
+  additional_dependencies: ["yamllint==1.38.0"]
   types: [yaml]
 
 - id: markdownlint
