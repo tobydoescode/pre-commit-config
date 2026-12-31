@@ -9,6 +9,7 @@ MANIFEST = ".pre-commit-hooks.yaml"
 SELF_CONFIG = ".pre-commit-config.yaml"
 TEST_WORKFLOW = ".github/workflows/test.yml"
 RELEASE_WORKFLOW = ".github/workflows/release.yml"
+SHARED_PRESETS = "github>tobydoescode/renovate-config//presets"
 
 
 def load_config() -> dict:
@@ -132,21 +133,35 @@ def test_config_is_valid_json_with_lockfile_handling():
     assert config["pep621"]["rangeStrategy"] == "update-lockfile"
 
 
+def test_base_policy_comes_from_the_shared_default_preset():
+    # Assignee, patch automerge and the 7/30 day waits live in tobydoescode/renovate-config.
+    config = load_config()
+    (default,) = [e for e in config["extends"] if e.startswith(f"{SHARED_PRESETS}/default")]
+
+    # Pinned to a release, so a change to the preset arrives here as a PR.
+    assert re.fullmatch(rf"{re.escape(SHARED_PRESETS)}/default#v\d+\.\d+\.\d+", default)
+    # Not repeated here: a second copy would drift from the shared one.
+    assert "assignees" not in config
+    assert not [r for r in config["packageRules"] if "matchUpdateTypes" in r]
+
+
+def test_shared_python_preset_is_not_extended():
+    # That preset tracks requires-python so it follows .python-version. Here
+    # requires-python is the oldest Python a consumer can install the hooks with, and
+    # must not be raised to the Python this repo develops on.
+    assert not [e for e in load_config()["extends"] if e.startswith(f"{SHARED_PRESETS}/python")]
+
+
 def test_manifest_pin_updates_are_not_automerged():
     # Merging a manifest pin bump publishes a release to consumers.
     rules = load_config()["packageRules"]
-    (manifest,) = [i for i, r in enumerate(rules) if r.get("matchFileNames") == [MANIFEST, SELF_CONFIG]]
-    (patch,) = [
-        i
-        for i, r in enumerate(rules)
-        if "patch" in r.get("matchUpdateTypes", []) and r.get("automerge") is True
-    ]
+    (manifest,) = [r for r in rules if r.get("matchFileNames") == [MANIFEST, SELF_CONFIG]]
 
-    assert rules[manifest].get("automerge") is False
-    assert rules[manifest]["semanticCommitType"] == "fix"
-    # Later rules override earlier ones.
-    assert manifest > patch
-    assert not [r for r in rules[manifest + 1 :] if r.get("automerge") is True]
+    assert manifest.get("automerge") is False
+    assert manifest["semanticCommitType"] == "fix"
+    # The shared preset automerges patch updates. Renovate applies this repo's rules
+    # after a preset's, and later rules win, so no rule here may turn automerge back on.
+    assert not [r for r in rules if r.get("automerge") is True]
 
 
 def test_python_version_files_are_grouped_by_dep_name():

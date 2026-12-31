@@ -283,8 +283,17 @@ change releases `v1.0.0`.
 [`renovate.json`](renovate.json) configures [Renovate](https://docs.renovatebot.com/) to open
 update PRs for the GitHub Actions refs, the Python dev dependencies and `uv.lock` (refreshed
 weekly too), the Python version files, the tools pinned in `.pre-commit-hooks.yaml`, the linter
-versions CI downloads and the semantic-release packages. Patch updates automerge, except to the
-manifest's pins; minor updates wait 7 days and major updates 30, and neither automerges. Bumps to
+versions CI downloads and the semantic-release packages.
+
+The base policy is not written here. It comes from the shared `default` preset in
+[tobydoescode/renovate-config](https://github.com/tobydoescode/renovate-config), pinned to a
+release: PRs are assigned to the owner, patch updates automerge, minor updates wait 7 days and
+major updates 30, and neither automerges. Renovate raises a PR here when that preset has a new
+release. The shared `python` preset is deliberately not used: it tracks `requires-python`, which
+in this repo is the oldest Python a consumer can install the hooks with, not the Python it is
+developed on.
+
+On top of that, patch updates to the manifest's pins do not automerge. Bumps to
 the manifest's pins are committed as `fix(deps)`, so they cut a patch release. They are never
 automerged, because merging one publishes a release to consumers. The weekly lock-file refresh
 is not subject to the 7/30-day waits (Renovate cannot enforce a release age on lock-file

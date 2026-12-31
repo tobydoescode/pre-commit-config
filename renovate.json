@@ -1,7 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":semanticCommits"],
-  "assignees": ["tobydoescode"],
+  "extends": [
+    "github>tobydoescode/renovate-config//presets/default#v0.1.0",
+    ":semanticCommits"
+  ],
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["on monday"]
@@ -47,20 +49,6 @@
     }
   ],
   "packageRules": [
-    {
-      "matchUpdateTypes": ["patch"],
-      "automerge": true
-    },
-    {
-      "matchUpdateTypes": ["minor"],
-      "automerge": false,
-      "minimumReleaseAge": "7 days"
-    },
-    {
-      "matchUpdateTypes": ["major"],
-      "automerge": false,
-      "minimumReleaseAge": "30 days"
-    },
     {
       "description": "Pins in the hook manifest change what consumers run. The bump must cut a release (fix(deps) gives a patch release, chore(deps) would give none), so it is never automerged: a person reviews it first. .pre-commit-config.yaml repeats the same pins and is bumped with them.",
       "matchFileNames": [".pre-commit-hooks.yaml", ".pre-commit-config.yaml"],
