@@ -83,6 +83,23 @@ def test_every_manifest_dependency_is_tracked():
     assert not untracked, f"pins no Renovate custom manager captures: {untracked}"
 
 
+# The form the shared default preset reads: a comment on the line above a version. The rule
+# itself lives in tobydoescode/renovate-config, where it is tested against samples.
+ANNOTATION = re.compile(r"#\s*renovate:\s*datasource=(\S+)\s+depName=(\S+)(?:\s+extractVersion=(\S+))?\s*$")
+
+
+def annotated_versions(path: str) -> dict:
+    """Map depName to (datasource, version) for each annotated version line in `path`."""
+    lines = (REPO_ROOT / path).read_text().splitlines()
+    found = {}
+    for above, line in zip(lines, lines[1:]):
+        annotation = ANNOTATION.search(above)
+        value = re.match(r'\s*\w+:\s*"?([^"\s]+)"?\s*$', line)
+        if annotation and value:
+            found[annotation[2]] = (annotation[1], value[1])
+    return found
+
+
 def test_ci_linter_versions_are_tracked():
     workflow = (REPO_ROOT / TEST_WORKFLOW).read_text()
     env_vars = {
@@ -91,13 +108,19 @@ def test_ci_linter_versions_are_tracked():
         "rhysd/actionlint": "ACTIONLINT_VERSION",
     }
 
-    found = captures(TEST_WORKFLOW)
+    found = annotated_versions(TEST_WORKFLOW)
 
     assert set(found) == set(env_vars)
     for dep_name, variable in env_vars.items():
         expected = find(rf'^\s*{variable}: "([^"]+)"$', workflow)
-        assert found[dep_name]["datasource"] == "github-releases", dep_name
-        assert found[dep_name]["currentValue"] == expected, dep_name
+        assert found[dep_name] == ("github-releases", expected), dep_name
+
+
+def test_annotated_versions_are_read_by_the_shared_preset_only():
+    # A copy of the rule here would make Renovate find each version twice.
+    descriptions = [manager["description"] for manager in load_config()["customManagers"]]
+
+    assert not [d for d in descriptions if "renovate:" in d]
 
 
 def test_release_runs_the_shared_workflow_at_a_pinned_release():
@@ -123,9 +146,9 @@ def test_every_version_env_var_in_test_workflow_is_annotated():
         lines[i].strip() for i in versions if not lines[i - 1].strip().startswith("# renovate:")
     ]
     assert not unannotated, f"versions without a '# renovate:' line above: {unannotated}"
-    # A malformed annotation is still a comment, but captures nothing.
-    captured = captures(TEST_WORKFLOW)
-    assert len(captured) == len(versions), f"only captured: {sorted(captured)}"
+    # A malformed annotation is still a comment, but the shared rule would read nothing.
+    read = annotated_versions(TEST_WORKFLOW)
+    assert len(read) == len(versions), f"only read: {sorted(read)}"
 
 
 def test_config_is_valid_json_with_lockfile_handling():
