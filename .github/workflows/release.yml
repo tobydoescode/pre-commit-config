@@ -20,4 +20,4 @@ jobs:
     needs: test
     permissions:
       contents: write
-    uses: tobydoescode/pipeline-config/.github/workflows/semantic-release.yml@v0.1.0
+    uses: tobydoescode/pipeline-config/.github/workflows/semantic-release.yml@v0.2.0
