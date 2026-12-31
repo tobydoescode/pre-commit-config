@@ -48,7 +48,7 @@
   entry: markdownlint-cli2
   language: node
   stages: [pre-commit]
-  additional_dependencies: ["markdownlint-cli2@0.24.2"]
+  additional_dependencies: ["markdownlint-cli2@0.25.0"]
   types: [markdown]
 
 - id: hadolint
