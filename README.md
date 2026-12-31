@@ -289,9 +289,18 @@ versions CI downloads and the pinned release of the shared release workflow.
 The base policy is not written here. It comes from the shared `default` preset in
 [tobydoescode/renovate-config](https://github.com/tobydoescode/renovate-config), pinned to a
 release: PRs are assigned to the owner, patch updates automerge, and minor and major updates
-wait for review. Each update also waits a set time after its release; the preset's README gives
-the current figures. Renovate raises a PR here when that preset has a new release. The shared `python` preset is deliberately not used: it tracks `requires-python`, which
-in this repo is the oldest Python a consumer can install the hooks with, not the Python it is
+wait for review. Each of those also waits a set time after its release; the preset's README
+gives the current figures.
+
+Releases of the owner's own shared repositories are the exception. Here that means the preset
+itself and the shared release workflow from
+[tobydoescode/pipeline-config](https://github.com/tobydoescode/pipeline-config). Renovate
+raises a PR when either has a new release and merges it itself, with no wait, unless the
+release is a major one. Those bumps are committed as `chore` and `ci`, as are all GitHub
+Actions updates, so they never cut a release here.
+
+The shared `python` preset is deliberately not used: it tracks `requires-python`, which in
+this repo is the oldest Python a consumer can install the hooks with, not the Python it is
 developed on.
 
 On top of that, patch updates to the manifest's pins do not automerge. Bumps to
