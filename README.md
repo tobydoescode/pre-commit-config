@@ -287,21 +287,24 @@ versions CI downloads and the semantic-release packages.
 
 The base policy is not written here. It comes from the shared `default` preset in
 [tobydoescode/renovate-config](https://github.com/tobydoescode/renovate-config), pinned to a
-release: PRs are assigned to the owner, patch updates automerge, minor updates wait 7 days and
-major updates 30, and neither automerges. Renovate raises a PR here when that preset has a new
-release. The shared `python` preset is deliberately not used: it tracks `requires-python`, which
+release: PRs are assigned to the owner, patch updates automerge, and minor and major updates
+wait for review. Each update also waits a set time after its release; the preset's README gives
+the current figures. Renovate raises a PR here when that preset has a new release. The shared `python` preset is deliberately not used: it tracks `requires-python`, which
 in this repo is the oldest Python a consumer can install the hooks with, not the Python it is
 developed on.
 
 On top of that, patch updates to the manifest's pins do not automerge. Bumps to
 the manifest's pins are committed as `fix(deps)`, so they cut a patch release. They are never
 automerged, because merging one publishes a release to consumers. The weekly lock-file refresh
-is not subject to the 7/30-day waits (Renovate cannot enforce a release age on lock-file
+is not subject to the release-age waits (Renovate cannot enforce a release age on lock-file
 maintenance) and is never automerged.
 
-The pinned `renovate` package is only checked on the first day of each month: it publishes
-several releases a day, and each bump here cuts a release. `.pre-commit-config.yaml` repeats the
-manifest's pins for the hooks this repo runs on itself, and Renovate bumps both files together.
+All the manifest's pins share one PR, "hook tool pins", raised on the first day of each month.
+Each merged pin bump cuts a release, and `renovate` alone publishes several times a day, so
+grouping keeps it to one release a month. Major updates still get a PR of their own. To take an
+update sooner, tick its checkbox on the Dependency Dashboard. `.pre-commit-config.yaml` repeats
+the manifest's pins for the hooks this repo runs on itself, and Renovate bumps both files
+together.
 
 The config only takes effect once Renovate is enabled for the repository.
 

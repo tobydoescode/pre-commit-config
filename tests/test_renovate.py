@@ -184,10 +184,13 @@ def test_python_version_files_agree():
     assert pyenv == asdf
 
 
-def test_renovate_pin_is_only_bumped_monthly():
-    # renovate releases several times a day, and each manifest pin bump cuts a release.
-    (rule,) = [r for r in load_config()["packageRules"] if r.get("matchPackageNames") == ["renovate"]]
+def test_manifest_pins_move_together_once_a_month():
+    # Each merged manifest pin bump cuts a release. One grouped PR a month keeps that to
+    # one release a month, however often the pinned tools (renovate above all) publish.
+    rules = load_config()["packageRules"]
+    (manifest,) = [r for r in rules if r.get("matchFileNames") == [MANIFEST, SELF_CONFIG]]
 
-    assert rule["matchDatasources"] == ["npm"]
-    assert rule["schedule"] == ["on the first day of the month"]
-    assert "automerge" not in rule
+    assert manifest["groupName"] == "hook tool pins"
+    assert manifest["schedule"] == ["on the first day of the month"]
+    # A rule for one pinned tool would let it leave the group's PR or its schedule.
+    assert not [r for r in rules if r is not manifest and ("schedule" in r or r.get("matchPackageNames"))]
