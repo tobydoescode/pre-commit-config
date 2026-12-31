@@ -100,16 +100,18 @@ def test_ci_linter_versions_are_tracked():
         assert found[dep_name]["currentValue"] == expected, dep_name
 
 
-def test_release_npx_packages_are_tracked():
+def test_release_runs_the_shared_workflow_at_a_pinned_release():
+    # The semantic-release packages and config live in tobydoescode/pipeline-config.
+    # Renovate bumps the tag here; a branch ref would change the release without review.
     workflow = (REPO_ROOT / RELEASE_WORKFLOW).read_text()
 
-    found = captures(RELEASE_WORKFLOW)
-
-    assert set(found) == {"semantic-release", "conventional-changelog-conventionalcommits"}
-    for dep_name, groups in found.items():
-        expected = find(rf"\s-p {re.escape(dep_name)}@(\S+)", workflow)
-        assert groups["datasource"] == "npm", dep_name
-        assert groups["currentValue"] == expected, dep_name
+    assert re.search(
+        r"uses: tobydoescode/pipeline-config/\.github/workflows/semantic-release\.yml@v\d+\.\d+\.\d+$",
+        workflow,
+        flags=re.MULTILINE,
+    )
+    assert "npx" not in workflow
+    assert not (REPO_ROOT / ".releaserc.json").exists()
 
 
 def test_every_version_env_var_in_test_workflow_is_annotated():

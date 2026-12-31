@@ -215,13 +215,12 @@ to the subject of each commit being pushed, and allows any body.
 ```
 pre-commit-config/
 ├── .github/workflows/
-│   ├── release.yml          # on push to main: test, then release
+│   ├── release.yml          # on push to main: test, then the shared release workflow
 │   └── test.yml             # on pull requests: make test
 ├── .gitignore
 ├── .pre-commit-config.yaml  # hooks this repo runs on itself
 ├── .pre-commit-hooks.yaml   # manifest: the hooks this repo offers
 ├── .python-version          # Python version used by uv
-├── .releaserc.json          # semantic-release config
 ├── .tool-versions           # Python version for asdf/mise
 ├── Makefile                 # local test runner (make test)
 ├── README.md
@@ -257,7 +256,9 @@ pre-commit-config/
 ## Releases
 
 Releases are cut automatically by the `release` GitHub Actions workflow - tags are created
-by the workflow, never by hand. On every push to `main`,
+by the workflow, never by hand. The release job is the shared `semantic-release` workflow from
+[tobydoescode/pipeline-config](https://github.com/tobydoescode/pipeline-config), pinned to a
+release, which also supplies the semantic-release config. On every push to `main`,
 [semantic-release](https://semantic-release.gitbook.io/) reads the Conventional Commit
 messages since the last tag and, if any warrant it, tags a new version and creates a
 GitHub Release with generated notes:
@@ -283,7 +284,7 @@ change releases `v1.0.0`.
 [`renovate.json`](renovate.json) configures [Renovate](https://docs.renovatebot.com/) to open
 update PRs for the GitHub Actions refs, the Python dev dependencies and `uv.lock` (refreshed
 weekly too), the Python version files, the tools pinned in `.pre-commit-hooks.yaml`, the linter
-versions CI downloads and the semantic-release packages.
+versions CI downloads and the pinned release of the shared release workflow.
 
 The base policy is not written here. It comes from the shared `default` preset in
 [tobydoescode/renovate-config](https://github.com/tobydoescode/renovate-config), pinned to a
