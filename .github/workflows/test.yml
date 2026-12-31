@@ -49,6 +49,12 @@ jobs:
 
       - run: make test
 
+      # The hooks this repo runs on itself (.pre-commit-config.yaml repeats the manifest):
+      # actionlint on the workflows and Renovate's validator on renovate.json. Building
+      # the validator's environment takes about half a minute.
+      - name: Run this repo's own hooks
+        run: uv run --locked pre-commit run --all-files
+
       # Tests skip when a linter is absent, so fail loudly rather than pass on a skip.
       - name: Check no linter was missing
         run: |

@@ -6,6 +6,7 @@ import re
 from conftest import REPO_ROOT, manifest_hook
 
 MANIFEST = ".pre-commit-hooks.yaml"
+SELF_CONFIG = ".pre-commit-config.yaml"
 TEST_WORKFLOW = ".github/workflows/test.yml"
 RELEASE_WORKFLOW = ".github/workflows/release.yml"
 
@@ -47,11 +48,23 @@ def manifest_pin(hook_id: str, separator: str) -> str:
 def test_manifest_pins_are_tracked():
     found = captures(MANIFEST)
 
-    assert set(found) == {"yamllint", "markdownlint-cli2"}
+    assert set(found) == {"yamllint", "markdownlint-cli2", "renovate"}
     assert found["yamllint"]["datasource"] == "pypi"
     assert found["yamllint"]["currentValue"] == manifest_pin("yamllint", "==")
     assert found["markdownlint-cli2"]["datasource"] == "npm"
     assert found["markdownlint-cli2"]["currentValue"] == manifest_pin("markdownlint", "@")
+    assert found["renovate"]["datasource"] == "npm"
+    assert found["renovate"]["currentValue"] == manifest_pin("renovate-config-validator", "@")
+
+
+def test_pins_repeated_in_this_repos_own_config_are_tracked_too():
+    # .pre-commit-config.yaml repeats manifest pins for the hooks this repo runs on
+    # itself. Renovate must bump both files in one PR or the mirror test fails it.
+    found = captures(SELF_CONFIG)
+
+    assert set(found) == {"renovate"}
+    assert found["renovate"]["datasource"] == "npm"
+    assert found["renovate"]["currentValue"] == manifest_pin("renovate-config-validator", "@")
 
 
 def test_every_manifest_dependency_is_tracked():
@@ -122,7 +135,7 @@ def test_config_is_valid_json_with_lockfile_handling():
 def test_manifest_pin_updates_are_not_automerged():
     # Merging a manifest pin bump publishes a release to consumers.
     rules = load_config()["packageRules"]
-    (manifest,) = [i for i, r in enumerate(rules) if r.get("matchFileNames") == [MANIFEST]]
+    (manifest,) = [i for i, r in enumerate(rules) if r.get("matchFileNames") == [MANIFEST, SELF_CONFIG]]
     (patch,) = [
         i
         for i, r in enumerate(rules)
@@ -154,3 +167,12 @@ def test_python_version_files_agree():
     asdf = find(r"^python\s+(\S+)", (REPO_ROOT / ".tool-versions").read_text())
 
     assert pyenv == asdf
+
+
+def test_renovate_pin_is_only_bumped_monthly():
+    # renovate releases several times a day, and each manifest pin bump cuts a release.
+    (rule,) = [r for r in load_config()["packageRules"] if r.get("matchPackageNames") == ["renovate"]]
+
+    assert rule["matchDatasources"] == ["npm"]
+    assert rule["schedule"] == ["on the first day of the month"]
+    assert "automerge" not in rule

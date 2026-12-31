@@ -20,9 +20,9 @@
       "datasourceTemplate": "pypi"
     },
     {
-      "description": "Node tools the hook manifest pins for consumers (additional_dependencies of language: node hooks).",
+      "description": "Node tools the hook manifest pins for consumers (additional_dependencies of language: node hooks), and the copies in .pre-commit-config.yaml that this repo runs on itself.",
       "customType": "regex",
-      "managerFilePatterns": ["/^\\.pre-commit-hooks\\.yaml$/"],
+      "managerFilePatterns": ["/^\\.pre-commit-(hooks|config)\\.yaml$/"],
       "matchStrings": [
         "additional_dependencies: \\[\"(?<depName>(?:@[^/\"]+/)?[^@\"/]+)@(?<currentValue>[^\"]+)\"\\]"
       ],
@@ -62,10 +62,16 @@
       "minimumReleaseAge": "30 days"
     },
     {
-      "description": "Pins in the hook manifest change what consumers run. The bump must cut a release (fix(deps) gives a patch release, chore(deps) would give none), so it is never automerged: a person reviews it first.",
-      "matchFileNames": [".pre-commit-hooks.yaml"],
+      "description": "Pins in the hook manifest change what consumers run. The bump must cut a release (fix(deps) gives a patch release, chore(deps) would give none), so it is never automerged: a person reviews it first. .pre-commit-config.yaml repeats the same pins and is bumped with them.",
+      "matchFileNames": [".pre-commit-hooks.yaml", ".pre-commit-config.yaml"],
       "semanticCommitType": "fix",
       "automerge": false
+    },
+    {
+      "description": "renovate publishes several releases a day and each bump of the manifest pin cuts a release here, so only look for a new one monthly.",
+      "matchDatasources": ["npm"],
+      "matchPackageNames": ["renovate"],
+      "schedule": ["on the first day of the month"]
     },
     {
       "description": ".python-version and .tool-versions must name the same Python, so bump them in one PR. Matched by depName: the asdf manager's packageName for Python is python/cpython.",

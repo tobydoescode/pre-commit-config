@@ -12,6 +12,7 @@ A collection of [pre-commit](https://pre-commit.com/) hooks.
 | `gitleaks`       | `pre-commit` | Scans staged changes for hardcoded secrets with [gitleaks](https://github.com/gitleaks/gitleaks); findings are redacted in the output. Uses the locally installed binary, so nothing is downloaded. |
 | `yamllint`       | `pre-commit` | Lints staged YAML files with [yamllint](https://yamllint.readthedocs.io/) using the repo's own `.yamllint` config. Errors fail the commit; warnings are reported only. |
 | `markdownlint`   | `pre-commit` | Lints staged Markdown files with [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) using the repo's own `.markdownlint.*` config. Needs Node 22+. |
+| `renovate-config-validator` | `pre-commit` | Validates staged [Renovate](https://docs.renovatebot.com/) config files (`renovate.json`, `.renovaterc`, ...) with Renovate's own [config validator](https://docs.renovatebot.com/config-validation/), strictly. pre-commit downloads Node and installs Renovate itself; the first run is slow. |
 | `hadolint`       | `pre-commit` | Lints staged Dockerfiles with [hadolint](https://github.com/hadolint/hadolint). Uses the locally installed binary, so nothing is downloaded. |
 | `shellcheck`     | `pre-commit` | Lints staged shell scripts with [ShellCheck](https://www.shellcheck.net/). Uses the locally installed binary, so nothing is downloaded. |
 | `commit-msg`     | `commit-msg` | Enforces the [Conventional Commits](https://www.conventionalcommits.org/) format (allows `Merge`/`Revert`). |
@@ -49,6 +50,7 @@ repos:
       - id: gitleaks
       - id: yamllint
       - id: markdownlint
+      - id: renovate-config-validator
       - id: commit-msg
       - id: commit-msg-history
       - id: commit-msg-lint
@@ -155,6 +157,23 @@ or later must be on `PATH` (e.g. `brew install node`). Notes:
 - This repo has a `package.json` only because pre-commit runs `npm pack` on a hook repo
   that provides node hooks. It has no dependencies of its own.
 
+`renovate-config-validator` also uses `language: node`, but with `language_version: lts`:
+Renovate needs a newer Node than many machines have (24.22 or 26.13 and later), so pre-commit
+downloads the current Node LTS for this hook instead of using the one on `PATH`. Notes:
+
+- The environment is large (about 700 MB for Renovate and its dependencies) and takes
+  around half a minute to build on the first run. After that a run takes about a second,
+  and the hook only runs when a Renovate config file is staged.
+- It checks `renovate.json`, `renovate.json5`, `renovate.jsonc` and `.renovaterc`
+  (`.json`/`.json5`) anywhere in the repo, including under `.github/` and `.gitlab/`. Config
+  inside `package.json` is not checked.
+- It runs `renovate-config-validator --strict --no-global`: files are validated as
+  repository config, and warnings or config that needs migrating fail the commit as well as
+  errors.
+- The pinned Renovate decides which options count as valid. If the Renovate that runs on
+  your repositories is much newer or older, an option it accepts may be rejected here, or
+  the other way round.
+
 `hadolint` and `shellcheck` use `language: system`, like `gitleaks`: they run the binary on
 your `PATH`, so install them first (e.g. `brew install hadolint shellcheck`). Notes:
 
@@ -228,6 +247,7 @@ pre-commit-config/
     ├── test_hadolint.py     # runs the manifest entry; skipped if hadolint is absent
     ├── test_manifest.py     # checks every hook (e.g. each declares its stages)
     ├── test_markdownlint.py # checks the manifest entry (pinned, markdown-only, node)
+    ├── test_renovate_config_validator.py # checks the manifest entry (pinned, strict, file filter)
     ├── test_pre_push_e2e.py # real `git push` through pre-commit for the pre-push hooks
     ├── test_renovate.py     # checks renovate.json still finds the version pins
     ├── test_shellcheck.py   # runs the manifest entry; skipped if shellcheck is absent
@@ -270,6 +290,10 @@ automerged, because merging one publishes a release to consumers. The weekly loc
 is not subject to the 7/30-day waits (Renovate cannot enforce a release age on lock-file
 maintenance) and is never automerged.
 
+The pinned `renovate` package is only checked on the first day of each month: it publishes
+several releases a day, and each bump here cuts a release. `.pre-commit-config.yaml` repeats the
+manifest's pins for the hooks this repo runs on itself, and Renovate bumps both files together.
+
 The config only takes effect once Renovate is enabled for the repository.
 
 ## Development
@@ -279,6 +303,11 @@ Tests are written with [pytest](https://docs.pytest.org/) and run via [uv](https
 ```bash
 make test        # or: uv run --locked pytest
 ```
+
+CI also runs the hooks this repo uses on itself (`pre-commit run --all-files`): actionlint on
+the workflows and `renovate-config-validator` on `renovate.json`. Those are declared in
+`.pre-commit-config.yaml` as `repo: local`, repeating the manifest's fields; a test fails if
+the two drift apart.
 
 Adding a new hook:
 

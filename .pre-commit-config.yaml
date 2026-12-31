@@ -1,6 +1,7 @@
 ---
 # Hooks this repo runs on itself. They are declared as `repo: local` so that they run
-# the working-tree versions rather than a pinned release of this repo.
+# the working-tree versions rather than a pinned release of this repo. Each repeats
+# the manifest's fields exactly; tests/test_manifest.py checks that.
 default_install_hook_types:
   - pre-commit
   - commit-msg
@@ -14,6 +15,14 @@ repos:
         language: system
         stages: [pre-commit]
         files: ^\.github/workflows/[^/]+\.ya?ml$
+      - id: renovate-config-validator
+        name: renovate config validator
+        entry: renovate-config-validator --strict --no-global
+        language: node
+        language_version: lts
+        stages: [pre-commit]
+        additional_dependencies: ["renovate@45.60.3"]
+        files: (^|/)(renovate\.json[c5]?|\.renovaterc(\.json[c5]?)?)$
       - id: commit-msg
         name: commit message
         entry: hooks/check-commit-msg.sh
